@@ -71,7 +71,7 @@ h1, h2, h3, .h1, .stem { font-weight: 700; }
 .toast { border: var(--cw) solid var(--accent2); box-shadow: 0 5px 0 rgba(0, 0, 0, .25); }
 
 /* activities: the 3D game and the 360 tour draw their own top area over the scene */
-body.g3-ts .top, body:has(.g3) .top, body.tour .top { border-bottom: 0; }
+body.g3-ts .top, body.g3 .top, body.tour .top { border-bottom: 0; }
 .hud { border: var(--cw) solid var(--ink); }
 body.tg-ts .overlay.intro .dialog { border: 0; box-shadow: none; }
 body.g3-ts .hero .kicker, body.tg-ts .kicker { border: 2px solid var(--ink); box-shadow: var(--drop-sm); }
