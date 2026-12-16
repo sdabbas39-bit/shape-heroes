@@ -39,3 +39,187 @@ button.g3-name { pointer-events: auto; cursor: pointer; min-width: 52px; min-hei
 .g3-keys button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-tint); }
 
 @media (prefers-reduced-motion: reduce) { .g3-name.flip { animation: none; } }
+
+/* the journey: the button that starts the trip to the glowing station; names hidden in the wide views */
+.g3-go {
+  position: absolute; left: 50%; bottom: 16px; z-index: 4; transform: translateX(-50%);
+  min-height: 54px; max-width: 92%; padding: 10px 22px; font-size: clamp(16px, 4.4vw, 20px); white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; box-shadow: 0 8px 22px rgba(29, 78, 216, .32);
+  animation: g3-pulse 1.5s ease-in-out infinite;
+}
+.g3-go[hidden] { display: none; }
+@keyframes g3-pulse { 0%, 100% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.05); } }
+.g3-far .g3-name { opacity: 0; pointer-events: none; transition: opacity .3s; }
+@media (prefers-reduced-motion: reduce) { .g3-go { animation: none; } }
+
+/* the last battle: the cloud's strength, one block per hit (a row in the level card) */
+.g3-boss {
+  display: inline-flex; align-items: center; gap: 7px; margin: 0 6px 4px; padding: 4px 10px 4px 12px; white-space: nowrap; vertical-align: middle;
+  background: var(--surface); color: var(--ink); border: 3px solid #C4B5FD; border-radius: 999px;
+  box-shadow: 0 4px 12px rgba(139, 92, 246, .18); font: 700 14px/1.2 var(--head);
+  animation: g3-drop .5s var(--ease) both;
+}
+.g3-hp { display: flex; gap: 3px; direction: ltr; }
+.g3-hp i { width: 15px; height: 13px; border-radius: 4px; background: #8B5CF6; transition: transform .3s, background .3s; }
+.g3-hp i.gone { background: var(--line); transform: scale(.7); }
+.g3-hp-n { font-size: 13px; color: var(--muted); }
+.g3-boss.hit { animation: g3-hit .4s ease-out; }
+.g3-boss.won { opacity: 0; transform: scale(.8); transition: opacity .6s, transform .6s; }
+@keyframes g3-drop { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
+@keyframes g3-hit { 0%, 100% { transform: none; } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+@media (max-width: 420px) { .g3-hp i { width: 10px; height: 12px; } .g3-hp { gap: 2px; } .g3-boss { font-size: 13px; gap: 5px; padding: 3px 8px; margin: 0 4px 4px; } }
+@media (prefers-reduced-motion: reduce) { .g3-boss, .g3-boss.hit { animation: none; } }
+
+/* the world: walking arrows, the cloud's flash (story film) */
+.g3-pad { position: absolute; z-index: 4; direction: ltr; right: 12px; bottom: 84px; display: grid; grid-template: "a up b" 46px "left c right" 46px "d down e" 46px / 46px 46px 46px; gap: 4px; }
+.g3-pad button { border: 0; border-radius: 14px; background: rgba(255, 255, 255, .92); color: var(--ink, #1E293B); font-size: 18px; box-shadow: 0 4px 12px rgba(15, 23, 42, .18); touch-action: none; user-select: none; -webkit-user-select: none; }
+.g3-pad button:active { background: var(--accent2, #F59E0B); color: #1F1300; transform: scale(.94); }
+.g3-pad-up { grid-area: up; } .g3-pad-down { grid-area: down; } .g3-pad-left { grid-area: left; } .g3-pad-right { grid-area: right; }
+.g3-flash { position: absolute; inset: 0; z-index: 3; pointer-events: none; background: radial-gradient(circle at 50% 35%, #fff 0%, rgba(255, 255, 255, .7) 45%, rgba(196, 181, 253, .35) 100%); animation: g3-flash .7s ease-out forwards; }
+@keyframes g3-flash { from { opacity: .95; } to { opacity: 0; } }
+@media (max-width: 420px) { .g3-pad { grid-template: "a up b" 42px "left c right" 42px "d down e" 42px / 42px 42px 42px; } }
+
+body.g3-film #level, body.g3-film .hud { display: none; }
+
+/* cinematic layer: bars, title card */
+.g3-lb { position: absolute; left: 0; right: 0; height: 0; background: #0F172A; z-index: 2; pointer-events: none; transition: height .7s cubic-bezier(.65, 0, .35, 1); }
+.g3-lb-t { top: 0; } .g3-lb-b { bottom: 0; }
+.g3-cine .g3-lb { height: 8.5%; }
+.g3-title { position: absolute; top: 16%; left: 0; right: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none;
+  color: #fff; text-align: center; text-shadow: 0 2px 0 rgba(15, 23, 42, .25), 0 6px 22px rgba(15, 23, 42, .35); animation: g3-title 5.2s ease forwards; }
+.g3-title-top { font: 700 clamp(14px, 2.4vw, 20px)/1.3 "IBM Plex Sans Arabic", "Tajawal", sans-serif; letter-spacing: .02em; opacity: .95; }
+.g3-title-big { font: 700 clamp(30px, 6.2vw, 58px)/1.15 "IBM Plex Sans Arabic", "Tajawal", sans-serif; }
+@keyframes g3-title { 0% { opacity: 0; transform: translateY(14px) scale(.96); } 16% { opacity: 1; transform: none; } 78% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-8px) scale(1.02); } }
+@media (prefers-reduced-motion: reduce) { .g3-lb { transition: none; } }
+
+/* «صيّاد الأشكال»: the help button sits where the walk button was */
+.g3-hintbtn {
+  position: absolute; left: 50%; bottom: 14px; z-index: 4; transform: translateX(-50%);
+  min-height: 50px; padding: 8px 22px; font-size: clamp(16px, 4.2vw, 19px); white-space: nowrap;
+  background: #fff; box-shadow: 0 8px 22px rgba(15, 23, 42, .18);
+}
+
+/* ================= game mode (default; ?page=1 = the old page layout) ================= */
+/* title screen: sky, hills, the team, the game's name, a big «العب» */
+body.g3-ts, body.g3-game { overflow: hidden; overscroll-behavior: none; }
+body.g3-ts #intro:not([hidden]) {
+  position: fixed; inset: 0; z-index: 25; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+  padding: calc(64px + env(safe-area-inset-top)) 18px calc(26px + env(safe-area-inset-bottom)); text-align: center;
+  background:   /* hills, then the sky: one painted background, no seams */
+    radial-gradient(70% 100% at 18% 100%, #9EDC9A 0 60%, transparent 61%) left bottom / 100% 24vh no-repeat,
+    radial-gradient(75% 95% at 88% 100%, #7FCF86 0 60%, transparent 61%) left bottom / 100% 24vh no-repeat,
+    radial-gradient(60% 60% at 50% 100%, #B5E6A8 0 60%, transparent 61%) left bottom / 100% 24vh no-repeat,
+    linear-gradient(180deg, #BFE3FF 0%, #DDF0FF 45%, #F2F7FF 100%);
+}
+body.g3-ts #intro > * { width: 100%; max-width: 560px; }   /* no z-index here: the team picture blends with the sky */
+body.g3-ts #i-emoji, body.g3-ts .hello, body.g3-ts .how { display: none; }
+body.g3-ts #intro .hero { margin-top: auto; }   /* centred while it fits; scrolls from the top when the steps are open */
+body.g3-ts.g3-ts-how .how { display: grid; margin: 12px auto 0; text-align: start; }
+.g3-ts-team { display: block; width: min(92vw, 560px); height: auto; margin: 0 auto 2px; mix-blend-mode: multiply; animation: g3-float 4s ease-in-out infinite;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent), linear-gradient(180deg, transparent, #000 12%, #000 88%, transparent);
+  -webkit-mask-composite: source-in; mask-composite: intersect; }
+.g3-ts-brand { margin: 0; font: 700 clamp(32px, 8vw, 52px)/1.15 var(--head); color: var(--accent); text-shadow: 0 3px 0 #fff, 0 10px 24px rgba(29, 78, 216, .18); }
+body.g3-ts .kicker { display: inline-block; margin: 10px 0 2px; padding: 3px 14px; border-radius: 999px; background: #fff; color: var(--ink); box-shadow: 0 2px 8px rgba(15, 23, 42, .08); }
+body.g3-ts #i-title { font-size: clamp(20px, 5vw, 26px); margin: 4px 0 0; }
+body.g3-ts .lead { margin: 4px 0 0; font-size: 17px; }
+body.g3-ts #go {
+  max-width: 340px; min-height: 70px; margin: 20px auto 0; font-size: 27px; gap: 12px; letter-spacing: .01em;
+  box-shadow: 0 8px 0 color-mix(in srgb, var(--accent-btn) 62%, #000), 0 18px 32px rgba(29, 78, 216, .28);
+  animation: g3-ts-pulse 1.8s ease-in-out infinite;
+}
+body.g3-ts #go:active { transform: translateY(6px); box-shadow: 0 2px 0 color-mix(in srgb, var(--accent-btn) 62%, #000), 0 8px 16px rgba(29, 78, 216, .22); animation: none; }
+.g3-ts-play { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #fff; color: var(--accent-btn); font-size: 18px; padding-inline-start: 3px; }
+body.g3-ts #intro .g3-ts-howbtn, body.g3-ts #intro .g3-flatlink { max-width: 340px; margin: 14px auto 0; min-height: 50px; font-size: 17px; }
+body.g3-ts #intro .g3-flatlink { margin: 8px auto auto; background: none; box-shadow: none; text-decoration: underline; text-underline-offset: 4px; color: var(--muted); min-height: 44px; }
+@keyframes g3-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes g3-ts-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+
+/* the sound and full-screen buttons float in the corner (title screen and game) */
+body.g3-ts .top, body.g3-game .top {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 33; margin: 0; min-height: 0; padding: calc(10px + env(safe-area-inset-top)) 12px 0;
+  background: none; box-shadow: none; justify-content: flex-end; pointer-events: none;
+}
+body.g3-ts .top .brand, body.g3-game .top .brand { display: none; }
+body.g3-ts .top .icon-btn, body.g3-game .top .icon-btn { pointer-events: auto; background: rgba(255, 255, 255, .94); box-shadow: 0 4px 12px rgba(15, 23, 42, .16); }
+
+/* the world fills the screen; the HUD floats over it */
+body.g3-game .g3-stage { position: fixed; inset: 0; z-index: 20; margin: 0; min-height: 0; border-radius: 0; box-shadow: none; }
+body.g3-game .hud {
+  position: fixed; z-index: 31; top: calc(10px + env(safe-area-inset-top)); inset-inline-start: 10px; margin: 0; width: auto; max-width: 250px;
+  gap: 10px; padding: 6px 14px 7px 8px; border-radius: 18px; background: rgba(255, 255, 255, .93); box-shadow: 0 6px 18px rgba(15, 23, 42, .16);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+body.g3-game .grow { width: 48px; height: 48px; }
+body.g3-game .grow .emoji { font-size: 24px; }
+body.g3-game .hud-level { font-size: 14px; }
+body.g3-game .hud-stars { font-size: 13px; }
+body.g3-game .hud-stars b { font-size: 16px; }
+body.g3-game .lv-dots { gap: 4px; margin-top: 4px; min-width: 112px; }
+body.g3-game .lv-dots li { height: 6px; }
+body.g3-game #level {
+  position: fixed; z-index: 30; top: calc(10px + env(safe-area-inset-top)); inset-inline: 280px; margin: 0 auto; max-width: 600px;
+  padding: 7px 16px 8px; text-align: center; border-radius: 18px; background: rgba(255, 255, 255, .92); animation: none;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, .16); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+body.g3-game .prompt { font-size: clamp(17px, 2.1vw, 22px); margin: 4px 0 0; }
+body.g3-game .say { min-height: 0; margin: 2px 0 0; font-size: 15px; }
+body.g3-game .say:empty { display: none; }
+body.g3-game .g3-keys:focus-within { justify-content: center; }
+body.g3-loading .hud, body.g3-loading #level { visibility: hidden; }
+@media (max-width: 860px) {
+  body.g3-game #level { top: calc(72px + env(safe-area-inset-top)); inset-inline: 10px; }
+}
+@media (max-height: 460px) and (orientation: landscape) {   /* a phone on its side: one thin row on top */
+  body.g3-game .hud { padding: 3px 10px 3px 6px; }
+  body.g3-game .grow { width: 36px; height: 36px; }
+  body.g3-game .grow .emoji { font-size: 18px; }
+  body.g3-game .lv-dots { display: none; }
+  body.g3-game #level { top: calc(8px + env(safe-area-inset-top)); inset-inline: 210px 120px; padding: 4px 12px 5px; }
+  body.g3-game .prompt { font-size: 16px; margin-top: 2px; }
+}
+
+/* loading card over the stage */
+.g3-load {
+  position: absolute; inset: 0; z-index: 8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  background: linear-gradient(180deg, #BFE3FF 0%, #F2F7FF 100%); transition: opacity .55s ease;
+}
+.g3-load.out { opacity: 0; pointer-events: none; }
+.g3-load img { width: min(88vw, 520px); height: auto; mix-blend-mode: multiply; -webkit-mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent), linear-gradient(180deg, transparent, #000 12%, #000 88%, transparent); -webkit-mask-composite: source-in; mask-composite: intersect; animation: g3-float 3s ease-in-out infinite; }
+.g3-load-t { margin: 0; font: 700 20px/1.4 var(--head); color: var(--ink); }
+.g3-load-bar { width: min(64vw, 300px); height: 12px; border-radius: 99px; background: #fff; overflow: hidden; box-shadow: inset 0 0 0 2px rgba(15, 23, 42, .08); }
+.g3-load-bar i { display: block; width: 40%; height: 100%; border-radius: inherit; background: var(--accent); animation: g3-load 1.2s ease-in-out infinite; }
+@keyframes g3-load { from { transform: translateX(160%); } to { transform: translateX(-260%); } }
+
+/* the joystick (physically on the left, like most games), the walk button beside it */
+body.g3-game .g3-pad { display: none !important; }
+.g3-joy {
+  position: absolute; z-index: 5; left: calc(18px + env(safe-area-inset-left)); bottom: calc(18px + env(safe-area-inset-bottom));
+  width: 136px; height: 136px; border-radius: 50%; display: grid; place-items: center; direction: ltr;
+  background: rgba(255, 255, 255, .34); border: 3px solid rgba(255, 255, 255, .9); box-shadow: 0 6px 18px rgba(15, 23, 42, .2), inset 0 0 0 12px rgba(255, 255, 255, .16);
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab;
+  -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+}
+.g3-joy[hidden] { display: none; }
+.g3-joy.on { cursor: grabbing; background: rgba(255, 255, 255, .45); }
+.g3-joy-k {
+  width: 62px; height: 62px; border-radius: 50%; background: #fff; border: 5px solid var(--accent); pointer-events: none;
+  box-shadow: 0 5px 12px rgba(15, 23, 42, .28); transition: transform .14s ease-out, background .2s, border-color .2s;
+}
+.g3-joy.on .g3-joy-k { transition: background .2s, border-color .2s; }
+.g3-joy.run .g3-joy-k { background: var(--accent2); border-color: #fff; }
+.g3-joy-tip {
+  position: absolute; top: -40px; left: 50%; transform: translateX(-50%) scale(.8); padding: 3px 14px; border-radius: 999px; white-space: nowrap; direction: rtl;
+  background: var(--accent2); color: #1F1300; font: 700 16px/1.5 var(--head); opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none;
+  box-shadow: 0 4px 10px rgba(15, 23, 42, .2);
+}
+.g3-joy.run .g3-joy-tip { opacity: 1; transform: translateX(-50%) scale(1); }
+body.g3-game .g3-go, body.g3-game .g3-hintbtn { bottom: calc(22px + env(safe-area-inset-bottom)); }
+@media (max-width: 680px) {
+  body.g3-game .g3-go { left: auto; right: 12px; transform: none; max-width: calc(100% - 178px); white-space: normal; line-height: 1.3; padding: 8px 16px; animation-name: g3-pulse-r; }
+  .g3-joy { width: 124px; height: 124px; }
+}
+@keyframes g3-pulse-r { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+@media (prefers-reduced-motion: reduce) {
+  .g3-ts-team, .g3-load img, body.g3-ts #go, .g3-load-bar i { animation: none; }
+  body.g3-game .g3-go { animation: none; }
+}

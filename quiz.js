@@ -176,7 +176,7 @@
         seen[a.unit] = true;
         missed.appendChild(U.el("li", "", (S.units && S.units[a.unit]) || a.unit));
       });
-      if (score > 75) U.confetti();
+      if (score > 75) U.confetti(); if (window.WINS) WINS.parade();
     } else {
       ring(right, total);
       $("r-of").textContent = "من " + U.ar(total);
@@ -191,7 +191,7 @@
       $("r-book-sub").textContent = set.back ? "«" + set.back + "»" : "";
       $("r-book").onclick = function () { U.backToBook(set.back || "الكتاب"); };
       state.answers.forEach(function (a) { if (!a.ok) missed.appendChild(U.el("li", "", set.questions[a.q].stem)); });
-      if (pass) U.confetti();
+      if (pass) { U.confetti(); if (window.WINS) WINS.parade(); }
     }
     $("r-teacher").hidden = !missed.children.length;
     U.sfx.win();
