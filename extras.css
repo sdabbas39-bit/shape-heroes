@@ -1,0 +1,7 @@
+/* post-build extras: hero pictures + flat shapes */
+.has-hero { overflow: visible; }
+.has-hero .hero-pic { display: block; width: 1.45em; height: 1.45em; object-fit: contain; pointer-events: none; }
+.rider.has-hero .hero-pic { width: 30px; height: 30px; }
+.team-pic { display: block; width: 100%; max-width: 560px; height: auto; margin: 10px auto 2px; }
+.shp { display: inline-block; width: 1.3em; height: 1.3em; vertical-align: -0.28em; margin: 0 .08em; overflow: visible; }
+.opt .shp, .options .shp { width: 1.6em; height: 1.6em; vertical-align: -0.42em; }
