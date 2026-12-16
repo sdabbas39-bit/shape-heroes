@@ -182,16 +182,16 @@
       $("r-of").textContent = "من " + U.ar(total);
       $("r-ring").setAttribute("aria-label", right + " إجابات صحيحة من " + total);
       $("r-emoji").textContent = right === total ? "🏆" : (ID.emoji || "⭐");
-      var m = set.messages, frac = right / total;
-      $("r-name").textContent = frac === 1 ? "ممتاز!" : frac >= 0.6 ? "أحسنت!" : "محاولة جميلة!";
+      var m = set.messages, frac = right / total; var PASS = {"goal": 5}, pass = right >= (PASS[set.id] || Math.ceil(total * 0.6));
+      $("r-name").textContent = frac === 1 ? "ممتاز!" : pass ? "أحسنت!" : "محاولة جميلة!";
       $("r-say").textContent = frac === 1 ? (m.high || "أجبت عن كل الأسئلة إجابة صحيحة.")
-        : frac >= 0.6 ? (m.mid || "أجبت عن أكثر الأسئلة إجابة صحيحة. راجع ما أخطأت فيه.")
+        : pass ? (m.mid || "أجبت عن أكثر الأسئلة إجابة صحيحة. راجع ما أخطأت فيه.")
         : (m.low || "راجع الصفحة مع معلمك ثم أعد المحاولة.");
       $("r-book-main").textContent = "ارجع إلى الكتاب";
       $("r-book-sub").textContent = set.back ? "«" + set.back + "»" : "";
       $("r-book").onclick = function () { U.backToBook(set.back || "الكتاب"); };
       state.answers.forEach(function (a) { if (!a.ok) missed.appendChild(U.el("li", "", set.questions[a.q].stem)); });
-      if (frac >= 0.6) U.confetti();
+      if (pass) U.confetti();
     }
     $("r-teacher").hidden = !missed.children.length;
     U.sfx.win();
