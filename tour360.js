@@ -45,7 +45,7 @@
   var want3d = U.param("flat") !== "1" && webglOK();
   var ready = null;
   if (want3d) { ready = loadLibs(); ready.catch(function () { /* handled when the tour starts */ }); }
-  else flat("هذا الجهاز لا يعرض المشهد ثلاثي الأبعاد، فهذه المحطات نفسها في بطاقات.");
+  else flat(U.param("flat") === "1" && webglOK() ? "هذه محطات الجولة نفسها في بطاقات. اضغطْ على أيّ محطة لتفتحها." : "هذا الجهاز لا يعرض المشهد ثلاثي الأبعاد، فهذه المحطات نفسها في بطاقات.");
 
   $("go").addEventListener("click", function () {
     $("intro").hidden = true;
