@@ -1159,9 +1159,10 @@
   function twStop(t) { var i = t ? tweens.indexOf(t) : -1; if (i >= 0) tweens.splice(i, 1); }
 
   /* ---------- learning first: the pupil reads or chooses → nothing moves, the camera is locked ---------- */
-  var HOLD = 0;
+  var HOLD = 0, EXP = { on: false, done: {} };      // EXP: the «اكتشفْ!» card (discover() below)
   function choosing() {
     if (G.mode !== "3d") return false;
+    if (EXP.on) return true;          // the «اكتشفْ!» card is open
     if (HUNT) return !!HUNT.ready;
     return !G.busy && (BOSS.on || (G.wait === -1 && cards.length > 0));
   }
@@ -2048,13 +2049,23 @@
       tw(380, function (p) { guide.scale.setScalar(Math.max(0.001, 0.82 * (1 - easeIO(p)))); }, function () { guide.visible = false; guide.rotation.set(0, 0, 0); guide.position.y = 0; play(ga, "idle"); });
     }
     function challenge() { hunt(k, function () { toArena(k, function () { begin(k); }); }); }
-    moveCam(arenaPose(k), U.reduced() ? 200 : 1500, 0.6, function () {
+    moveCam(arenaPose(k), U.reduced() ? 200 : 1500, 0.6, function () { discover(k, learn); });
+    function learn() {     // after the discovery, the hero's learn line confirms it, then the challenge applies it
       if (window.Story && L.learn) {
         kindPrompt("تعلّم", L.place || ST[k].name); say("");
         keyOn(ST[k].lm, ST[k]); learnShot(k);       // the learn line is a shot: key light on the landmark the hero talks about, push-in
         window.Story.line(L.learn, { last: ST[k].hunt ? "هيا نبحث!" : "ابدأ التحدي", noSkip: true }).then(function () { learnEnd(); challenge(); });
       } else challenge();
-    });
+    }
+  }
+  /* «اكتشفْ!» (explore.js): before the hero speaks, the pupil changes the place's shape with their own hands, watches its
+     name and says what they found; the world holds still and the camera stays locked while the card is open */
+  function discover(k, next) {
+    var cfg = window.Explore && !EXP.done[k] ? (LV[k].explore || window.Explore.cfg("levels", k)) : null;
+    if (!cfg) { next(); return; }
+    kindPrompt("اكتشفْ", LV[k].place || ST[k].name); say("");
+    EXP.on = true;
+    window.Explore.open(cfg).then(function () { EXP.on = false; EXP.done[k] = 1; next(); });
   }
 
   function kindPrompt(kind, prompt) {

@@ -1,0 +1,165 @@
+/* explore.css : the «اكتشفْ!» card (tools/web/explore.js) in the Casual Cartoon Game UI:
+   white card, thick navy outline + hard bottom shadow, chunky blue tool buttons that press down, yellow badges,
+   headings in var(--head) (Baloo Bhaijaan 2), body in var(--body) (Tajawal). Above the game HUD and the story card. */
+.ex-wrap {
+  --ex-ink: #1B2A5E; --ex-blue: #2563EB; --ex-sun: #FFC21A;
+  position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; direction: rtl;
+  padding: calc(10px + env(safe-area-inset-top)) 10px calc(12px + env(safe-area-inset-bottom));
+  background: rgba(234, 245, 255, .66); overflow-y: auto; overscroll-behavior: contain;
+}
+.ex-wrap[hidden], .ex-card [hidden] { display: none !important; }
+/* the tour: the station's own question waits, out of sight, until the discovery is done (tour-game.js adds the class) */
+.overlay.tg-exploring .dialog { visibility: hidden; }
+.ex-card {
+  position: relative; box-sizing: border-box; width: 100%; max-width: 520px; margin: auto; padding: 12px 14px 16px;
+  background: #fff; color: var(--ex-ink); text-align: center;
+  border: 4px solid var(--ex-ink); border-radius: 26px; box-shadow: 0 7px 0 var(--ex-ink), 0 22px 50px rgba(27, 42, 94, .2);
+  font-family: var(--body, "Tajawal", "Segoe UI", Tahoma, sans-serif);
+}
+.ex-wrap.in .ex-card { animation: ex-in .52s cubic-bezier(.2, .8, .2, 1) both; }
+.ex-wrap.in { animation: ex-fade .25s ease-out both; }
+.ex-wrap.out { animation: ex-fade .24s ease-in reverse both; }
+@keyframes ex-fade { from { opacity: 0; } to { opacity: 1; } }
+/* anticipation (a small pull-back), then in with one overshoot and a settle */
+@keyframes ex-in {
+  0% { transform: translateY(26px) scale(.9); opacity: 0; }
+  55% { transform: translateY(-4px) scale(1.03); opacity: 1; }
+  80% { transform: translateY(1px) scale(.995); }
+  100% { transform: none; }
+}
+
+/* header */
+.ex-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 4px; }
+.ex-badge {
+  display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 3px 14px 1px;
+  font-family: var(--head, "Baloo Bhaijaan 2", sans-serif); font-weight: 700; font-size: 25px; line-height: 1.3;
+  background: var(--ex-sun); color: var(--ex-ink); border: 3px solid var(--ex-ink); border-radius: 16px;
+  box-shadow: 0 4px 0 var(--ex-ink); transform: rotate(-2deg);
+}
+.ex-badge .ex-ic { width: 24px; height: 24px; stroke-width: 2.8; }
+.ex-ic { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.ex-listen {
+  min-width: 48px; min-height: 48px; display: grid; place-items: center; padding: 0; cursor: pointer;
+  background: #fff; color: var(--ex-ink); border: 3px solid var(--ex-ink); border-radius: 14px; box-shadow: 0 3px 0 var(--ex-ink);
+}
+.ex-listen:active { transform: translateY(3px); box-shadow: none; }
+.ex-say { margin: 6px 4px 10px; font-family: var(--head, sans-serif); font-weight: 700; font-size: clamp(18px, 4.8vw, 21px); line-height: 1.45; }
+
+/* the stage: a soft key light behind the shape (the brightest spot is the shape) */
+.ex-stage {
+  position: relative; border: 3px solid var(--ex-ink); border-radius: 20px; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 46%, #ffffff 0%, #ffffff 34%, #E4F1FF 100%);
+}
+.ex-svg { display: block; width: 100%; height: clamp(150px, 30vh, 250px); touch-action: none; user-select: none; -webkit-user-select: none; }
+.ex-svg.two { height: clamp(140px, 24vh, 220px); }
+.ex-shadow { fill: rgba(27, 42, 94, .12); }
+.ex-fill { transition: fill .32s ease; }
+.ex-handle { cursor: ew-resize; touch-action: none; }
+.ex-handle .ex-hit { fill: rgba(0, 0, 0, 0); pointer-events: all; }
+.ex-handle .ex-knob { fill: var(--ex-sun); stroke: var(--ex-ink); stroke-width: 4; }
+.ex-handle .ex-arrows { fill: none; stroke: var(--ex-ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.ex-handle.drag .ex-knob { fill: #fff3c4; }
+.ex-handle.off { display: none; }
+.ex-handle.ex-nudge .ex-knob { animation: ex-knob 1.8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes ex-knob { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.18); } }
+
+/* the name pills sit on the stage's bottom edge */
+.ex-names { position: relative; display: flex; justify-content: center; margin: -22px 6px 12px; }
+.ex-names.two { justify-content: space-around; }
+.ex-names.two .ex-pill { flex: 0 1 46%; }
+.ex-pill {
+  display: inline-flex; align-items: baseline; justify-content: center; gap: 6px; margin: 0; padding: 3px 16px 1px; white-space: nowrap;
+  background: #fff; color: var(--ex-ink); border: 3px solid var(--ex-ink); border-radius: 999px; box-shadow: 0 4px 0 var(--ex-ink);
+  font-family: var(--head, sans-serif); line-height: 1.45; transition: box-shadow .25s;
+}
+.ex-pill small { font-size: 15px; font-weight: 700; color: #475569; }
+.ex-pill b { font-size: 23px; font-weight: 700; }
+.ex-pill.ex-same { animation: ex-same .5s cubic-bezier(.2, .8, .2, 1); }
+.ex-pill.ex-new { animation: ex-new 1.3s ease-out; }
+.ex-pill.ex-watch { box-shadow: 0 4px 0 var(--ex-ink), 0 0 0 6px rgba(255, 194, 26, .6); }
+@keyframes ex-same { 0% { transform: scale(1, 1); } 30% { transform: scale(1.1, .92); } 60% { transform: scale(.97, 1.04); } 100% { transform: scale(1, 1); } }
+@keyframes ex-new {
+  0% { transform: scale(.9, 1.08); background: var(--ex-sun); }
+  25% { transform: scale(1.14, .9); background: var(--ex-sun); }
+  45% { transform: scale(.98, 1.03); }
+  60% { transform: scale(1, 1); background: var(--ex-sun); }
+  100% { background: #fff; }
+}
+
+/* tools: chunky blue buttons that press down; a yellow tick once tried */
+.ex-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 10px; padding-top: 4px; }
+.ex-tool {
+  position: relative; min-height: 54px; min-width: 100px; padding: 6px 16px 4px; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  font-family: var(--head, sans-serif); font-weight: 700; font-size: 19px; line-height: 1.3; color: #fff; cursor: pointer; touch-action: manipulation;
+  background: var(--ex-blue) linear-gradient(180deg, rgba(255, 255, 255, .24), rgba(255, 255, 255, 0) 55%);
+  border: 3px solid var(--ex-ink); border-radius: 16px; box-shadow: 0 5px 0 var(--ex-ink); text-shadow: 0 2px 0 rgba(0, 0, 0, .2);
+  transition: transform .12s cubic-bezier(.2, .8, .2, 1), box-shadow .12s cubic-bezier(.2, .8, .2, 1), filter .15s;
+}
+.ex-tool:hover:not(:disabled) { filter: brightness(1.07); }
+.ex-tool:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 1px 0 var(--ex-ink); }
+.ex-tool:disabled { cursor: default; filter: saturate(.8); }
+.ex-tool:focus-visible, .ex-opt:focus-visible, .ex-go:focus-visible, .ex-listen:focus-visible { outline: 4px solid var(--ex-sun); outline-offset: 3px; }
+.ex-tick {
+  position: absolute; top: -11px; inset-inline-end: -9px; width: 28px; height: 28px; display: none; place-items: center;
+  background: var(--ex-sun); color: var(--ex-ink); border: 2.5px solid var(--ex-ink); border-radius: 50%; box-shadow: 0 2px 0 var(--ex-ink);
+}
+.ex-tick .ex-ic { width: 17px; height: 17px; stroke-width: 3.4; }
+.ex-tool.done .ex-tick { display: grid; animation: ex-same .45s cubic-bezier(.2, .8, .2, 1); }
+.ex-nudge .ex-tool:not(.done) { animation: ex-nudge 1.8s ease-in-out infinite; }
+@keyframes ex-nudge { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.06, 1.06); box-shadow: 0 5px 0 var(--ex-ink), 0 0 0 6px rgba(255, 194, 26, .55); } }
+
+/* the question: neutral answers (no colour hints at the answer) */
+.ex-ask h3 { margin: 2px 0 0; font-family: var(--head, sans-serif); font-weight: 700; font-size: 25px; outline: none; }
+.ex-q { margin: 2px 4px 12px; font-family: var(--head, sans-serif); font-weight: 700; font-size: clamp(18px, 4.8vw, 21px); line-height: 1.45; }
+.ex-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ex-opt {
+  min-height: 58px; padding: 8px 12px 6px; display: flex; align-items: center; gap: 10px; text-align: start; cursor: pointer;
+  font-family: var(--head, sans-serif); font-weight: 700; font-size: 19px; line-height: 1.35; color: var(--ex-ink);
+  background: #fff; border: 3px solid var(--ex-ink); border-radius: 16px; box-shadow: 0 4px 0 var(--ex-ink);
+  transition: transform .12s, box-shadow .12s, background .15s;
+}
+.ex-opt:hover:not(:disabled) { background: #EEF5FF; }
+.ex-opt:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--ex-ink); }
+.ex-opt:disabled { cursor: default; }
+.ex-l {
+  flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%;
+  background: var(--ex-sun); border: 2px solid var(--ex-ink); font-size: 17px; line-height: 1;
+}
+.ex-opt.ex-picked { border-color: var(--ex-ink); box-shadow: 0 4px 0 var(--ex-ink), 0 0 0 5px rgba(255, 194, 26, .8); }
+@media (max-width: 430px) { .ex-opts { grid-template-columns: 1fr; gap: 10px; } .ex-opt { min-height: 54px; } }
+
+/* gentle «try again» and the replay caption: soft grey-blue, never red */
+.ex-msg {
+  margin: 4px 0 0; padding: 10px 12px 8px; border-radius: 16px; border: 3px solid #94A3B8; background: #F1F5F9; color: #334155;
+  font-family: var(--head, sans-serif); font-weight: 700; font-size: 19px; line-height: 1.45;
+}
+.ex-msg.ex-cap { border-color: var(--ex-ink); background: #fff; color: var(--ex-ink); }
+
+/* found the rule */
+.ex-found { padding: 8px 12px 14px; border: 3px solid var(--ex-ink); border-radius: 18px; background: #FFF6D8; box-shadow: 0 4px 0 var(--ex-ink); animation: ex-same .5s cubic-bezier(.2, .8, .2, 1); }
+.ex-found h3 { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 2px 0 2px; font-family: var(--head, sans-serif); font-weight: 700; font-size: 24px; }
+.ex-st { width: 24px; height: 24px; fill: var(--ex-sun); stroke: var(--ex-ink); stroke-width: 1.8; stroke-linejoin: round; }
+.ex-rule { margin: 2px 4px 12px; font-family: var(--head, sans-serif); font-weight: 700; font-size: clamp(18px, 4.8vw, 21px); line-height: 1.5; }
+.ex-go {
+  width: 100%; min-height: 56px; padding: 8px 16px 6px; cursor: pointer; font-family: var(--head, sans-serif); font-weight: 700; font-size: 21px; color: #fff;
+  background: var(--ex-blue) linear-gradient(180deg, rgba(255, 255, 255, .24), rgba(255, 255, 255, 0) 55%);
+  border: 3px solid var(--ex-ink); border-radius: 18px; box-shadow: 0 5px 0 var(--ex-ink); text-shadow: 0 2px 0 rgba(0, 0, 0, .2);
+}
+.ex-go:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ex-ink); }
+
+/* the sparkle of a found rule: stars fly out on arcs (x linear, y up then down) */
+.ex-spark { position: absolute; z-index: 3; width: 0; height: 0; pointer-events: none; animation: ex-sx .95s linear forwards; }
+.ex-spark i { position: absolute; left: -12px; top: -12px; display: block; animation: ex-sy .95s linear forwards; }
+.ex-spark .ex-st { width: 24px; height: 24px; }
+@keyframes ex-sx { from { transform: translateX(0); } to { transform: translateX(var(--dx)); } }
+@keyframes ex-sy {
+  0% { transform: translateY(0) scale(.4); opacity: 1; animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+  45% { transform: translateY(var(--h)) scale(1.1); opacity: 1; animation-timing-function: cubic-bezier(.6, 0, .8, .4); }
+  100% { transform: translateY(var(--dy)) scale(.6); opacity: 0; }
+}
+
+@media (max-height: 700px) { .ex-svg { height: clamp(130px, 24vh, 200px); } .ex-say { margin-bottom: 8px; } }
+@media (prefers-reduced-motion: reduce) {
+  .ex-wrap.in, .ex-wrap.in .ex-card, .ex-wrap.out, .ex-pill.ex-same, .ex-pill.ex-new, .ex-tool.done .ex-tick, .ex-found, .ex-nudge .ex-tool, .ex-handle .ex-knob { animation: none !important; }
+  .ex-pill.ex-new { background: #FFF3C4; }
+}

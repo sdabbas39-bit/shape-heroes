@@ -237,12 +237,35 @@
     // in the classroom some stations start with a task done by hand (join the dots, count the squares); the cards come after it
     var myTip = tip;
     function cardsNow() { if (TOUR.open === k && tip === myTip && ov.isConnected) makeCards(ov, k); }
+    function here() { return TOUR.open === k && tip === myTip && ov.isConnected; }
     function begin() {
-      if (TOUR.open !== k || tip !== myTip || !ov.isConnected) return;
+      if (!here()) return;
       if (window.SCHOOL360 && SCHOOL360.task && SCHOOL360.task(k, { tip: tip, ready: cardsNow, sound: GS, head: HEAD })) return;
       makeCards(ov, k);
     }
-    if (ms) setTimeout(begin, ms); else begin();
+    // «اكتشفْ!» (explore.js) first where the station has one: the pupil finds the rule by hand, then the question applies it.
+    // The station's question voice waits until the card is closed.
+    var ex = window.Explore && !EXPLORED[k] ? window.Explore.cfg("stations", k) : null;
+    function discover() {
+      if (!here()) return;
+      if (!ex) { begin(); return; }
+      ov.classList.add("tg-exploring");
+      window.Explore.open(ex).then(function () {
+        EXPLORED[k] = 1; ov.classList.remove("tg-exploring");
+        if (!here()) return;
+        var s = stationData(k); if (s && s.audio && s.audio.stem) U.say(s.audio.stem);
+        begin();
+      });
+    }
+    if (ex && U.stopVoice) U.stopVoice();
+    if (ms) setTimeout(discover, ms); else discover();
+  }
+  var EXPLORED = {};
+  function stationData(k) {
+    var n = parseInt(U.param("path"), 10), paths = (U.data && U.data.paths) || [];
+    var P = paths.filter(function (p) { return p.n === n && p.activity && p.activity.stations; })[0]
+         || paths.filter(function (p) { return p.activity && p.activity.stations; })[0];
+    return P ? P.activity.stations[k] : null;
   }
   function school() { return window.SCHOOL360 && SCHOOL360.api && SCHOOL360.api.spot ? SCHOOL360.api : null; }
   function makeCards(ov, k) {
