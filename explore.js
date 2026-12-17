@@ -165,14 +165,19 @@
     var K = two ? 1.12 : 1.18;             // one shape alone is drawn bigger
     function maxStretch(s) { return Math.max(STRETCH_AT + 0.2, Math.min(STRETCH_MAX, 100 / (HALF.square * s.s * K))); }   // stays inside the stage
     function nameOf(s) { return s.kind === "square" && s.sx >= STRETCH_AT ? SH.rectangle[0] : SH[s.kind][0]; }
+    function fit(s) {                       // a tilted square grows taller: keep its corner above the name pill
+      if (s.kind !== "square") return 1;
+      var a = s.rot * Math.PI / 180, ey = HALF.square * K * s.s * (s.sx * Math.abs(Math.sin(a)) + Math.abs(Math.cos(a)));
+      return Math.min(1, 78 / ey);
+    }
     function render(s) {
-      var ax = K * s.s * s.sx * s.qx, ay = K * s.s * s.fl * s.qy;
+      var f = fit(s), ax = K * s.s * s.sx * s.qx * f, ay = K * s.s * s.fl * s.qy * f;
       s.body.setAttribute("transform", "rotate(" + s.rot.toFixed(2) + ") scale(" + ax.toFixed(4) + "," + ay.toFixed(4) + ")");
       s.shadow.setAttribute("rx", (HALF[s.kind] * K * s.s * Math.max(1, s.sx) * 0.95).toFixed(1));
       if (handle && s === shapes[0]) placeHandle();
     }
     function placeHandle() {
-      var s = shapes[0], a = s.rot * Math.PI / 180, d = HALF.square * K * s.s * s.sx * s.qx + 3;
+      var s = shapes[0], a = s.rot * Math.PI / 180, d = HALF.square * K * s.s * s.sx * s.qx * fit(s) + 3;
       handle.setAttribute("transform", "translate(" + (Math.cos(a) * d).toFixed(1) + "," + (Math.sin(a) * d).toFixed(1) + ")");
     }
     function bump(elm, cls) { elm.classList.remove("ex-same", "ex-new"); void elm.offsetWidth; elm.classList.add(cls); }
