@@ -13,6 +13,7 @@
    - a secret mission (U8 + U9): 8 shining tiles float around the plaza, 4 squares (some tilted) and 4 rectangles. The pupil
      looks around and taps the squares only; a rectangle shakes and says why. A chip counts ٠/٤; all four found = stars,
      confetti and دِرْع jumps. It is a bonus: the stations and the finish do not depend on it.
+   In the classroom (tour-school.js) the room is a 360° picture and the heroes fly out of the teacher's book.
    Plane shapes only (no solids). Copied into site/ by tools/site_post.py (project-local). */
 (function () {
   "use strict";
@@ -45,6 +46,11 @@
     function canvas(w, h) { var c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
     function tex(cv) { var t = new T.CanvasTexture(cv); if ("colorSpace" in t) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; }
     var world = new T.Group(); sc.object3D.add(world);
+    // path 2 in the classroom (tour-school.js): the room is a 360° picture; no plaza, houses or tower
+    var school = window.SCHOOL360 && window.SCHOOL360.on && window.SCHOOL360.build ? window.SCHOOL360.build(sc, T, total) : null;
+    var floaters = [], t0add = performance.now();
+    function faceIn(o, a) { o.rotation.y = -a; }   // a plane at angle a looks back to the centre
+    if (!school) {
 
     /* ---- the ground: no hills, no cone trees, light colours ---- */
     var env = sc.querySelector("[environment]");
@@ -75,7 +81,6 @@
     }
 
     /* ---- the heroes' houses: flat plane shapes facing the middle ---- */
-    function faceIn(o, a) { o.rotation.y = -a; }   // a plane at angle a looks back to the centre
     function windowTex(kind) {
       var c = canvas(128, 128), g = c.getContext("2d");
       g.fillStyle = "#ffffff"; g.beginPath();
@@ -166,6 +171,7 @@
       fm.userData = { y: fy, k: q, spin: (q % 2 ? 1 : -1) * 0.25 };
       world.add(fm); floaters.push(fm);
     }
+    }   // end of the HQ plaza (not in the classroom)
 
     /* ---- heroes with their clips, and the cloud ---- */
     var mixers = [], people = [], cloud = null, cloudGone = false, allDone = false, starTex = null;
@@ -230,7 +236,18 @@
           hold.position.set(j ? -X : X, -EYE, 0.15);
           hold.scale.setScalar(0.001);
           root.object3D.add(hold);
-          people.push({ k: k, j: j, id: id, jump: jump, hold: hold, anim: rig(obj, g.animations), t0: performance.now(), done: false });
+          var pp = { k: k, j: j, id: id, jump: jump, hold: hold, anim: rig(obj, g.animations), t0: performance.now(), done: false };
+          if (school) {
+            hold.add(school.shadow());
+            // the heroes jump out of the teacher's open book and fly to their places (while the story starts)
+            var bk = school.book();
+            if (bk && !calm) {
+              root.object3D.updateMatrixWorld(true);
+              pp.fly = { from: root.object3D.worldToLocal(bk.clone()), to: hold.position.clone(), w: bk };
+              pp.t0 = Math.max(performance.now(), t0add + 1700) + people.length * 230;
+            }
+          }
+          people.push(pp);
         });
       });
     });
@@ -238,10 +255,11 @@
       if (!g) return;
       var obj = sized(g, 1.4);
       cloud = new T.Group(); cloud.add(obj);
-      cloud.position.copy(at(ang(0) + 0.8, 7, 3.1));
-      cloud.lookAt(0, 3.1, 0);
-      cloud.userData = { y: 3.1, s: 1.25, a: rig(obj, g.animations, "float") };
-      cloud.scale.setScalar(1.25);
+      var cy = school ? 2.95 : 3.1, cs = school ? 0.75 : 1.25;
+      cloud.position.copy(at(ang(0) + (school ? 0.55 : 0.8), school ? 5.6 : 7, cy));
+      cloud.lookAt(0, cy, 0);
+      cloud.userData = { y: cy, s: cs, s0: cs, a: rig(obj, g.animations, "float") };
+      cloud.scale.setScalar(cs);
       sc.object3D.add(cloud);
     });
 
@@ -355,7 +373,7 @@
     })();
 
     /* ---- the story: the cloud put out the colours of the HQ; each station answered brings its area's colours back ---- */
-    var tint = [], drained = 0, drainAt = 0, laughAt = 0;
+    var tint = [], drained = 0, drainAt = 0, laughAt = 0, sg = [0, 0, 0, 0, 0, 0];
     function sector(p) {                 // the station whose direction is closest to this point
       var a = Math.atan2(p.x, -p.z), best = 0, bd = 9;
       for (var k = 0; k < total; k++) { var d = Math.abs(Math.atan2(Math.sin(a - ang(k)), Math.cos(a - ang(k)))); if (d < bd) { bd = d; best = k; } }
@@ -375,6 +393,13 @@
       window.Story.chapter("path2", { last: "هيا نبدأ!", onSkip: drain, onLine: function (i, line) { if (line.who === "cloud") drain(); } }).then(drain);
     }, 1000);
     function tintTick(now, dt, st) {
+      if (school) {
+        for (var q = 0; q < total; q++) {
+          var w = st && st[q] ? 0 : (drained && now >= drainAt + q * 260 ? 1 : 0);
+          sg[q] += (w - sg[q]) * Math.min(1, dt * 2.4);
+        }
+        school.grey(sg);
+      }
       tint.forEach(function (t) {
         var want = st && st[t.k] ? 0 : (drained && now >= drainAt + t.k * 260 ? 1 : 0);
         var g = t.g < 0 ? want : t.g + (want - t.g) * Math.min(1, dt * 2.4);
@@ -395,8 +420,20 @@
       var st = window.TOUR && window.TOUR.done, open = window.TOUR ? window.TOUR.open : -1;
       var count = st ? st.filter(Boolean).length : 0;
       people.forEach(function (p) {
-        var g = Math.min(1, (now - p.t0) / 600), e = 1 + 2.7 * Math.pow(g - 1, 3) + 1.7 * Math.pow(g - 1, 2);
-        p.hold.scale.setScalar(Math.max(0.001, calm ? 1 : e));
+        if (p.fly) {
+          var fu = (now - p.t0) / 1100;
+          if (fu < 0) { p.hold.scale.setScalar(0.001); }
+          else {
+            if (!p.fly.out) { p.fly.out = 1; burst(p.fly.w, COLORS[p.id] || C.accent2, 10, 0.8); }
+            fu = Math.min(1, fu); var fe = fu * fu * (3 - 2 * fu);
+            p.hold.position.lerpVectors(p.fly.from, p.fly.to, fe); p.hold.position.y += Math.sin(Math.PI * fu) * 1.3;
+            p.hold.scale.setScalar(0.25 + 0.75 * fe);
+            if (fu >= 1) { p.hold.position.copy(p.fly.to); p.fly = null; play(p.anim, "jump"); }
+          }
+        } else {
+          var g = Math.min(1, (now - p.t0) / 600), e = 1 + 2.7 * Math.pow(g - 1, 3) + 1.7 * Math.pow(g - 1, 2);
+          p.hold.scale.setScalar(Math.max(0.001, calm ? 1 : e));
+        }
         if (!calm && !p.anim) p.jump.rotation.y = Math.sin(now / 1500 + p.k + p.j) * 0.25;
         if (st && st[p.k] && !p.done && open < 0) {
           p.done = true;
@@ -417,7 +454,7 @@
       floaters.forEach(function (m) { if (!calm) { m.rotation.z += m.userData.spin * dt; m.position.y = m.userData.y + Math.sin(now / 1700 + m.userData.k) * 0.15; } });
       // the cloud: smaller with every answer; it flees when all are done
       if (cloud && !cloudGone) {
-        var want = 1.25 * (1 - 0.1 * count);
+        var want = (cloud.userData.s0 || 1.25) * (1 - 0.1 * count);
         cloud.userData.s += (want - cloud.userData.s) * Math.min(1, dt * 3);
         cloud.scale.setScalar(cloud.userData.s);
         if (!calm) cloud.position.y = cloud.userData.y + Math.sin(now / 1300) * 0.12;

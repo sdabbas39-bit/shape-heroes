@@ -157,6 +157,13 @@
     tip = U.el("p", "tg-tip", "اضغط على البطاقة الصحيحة أمامك.");
     q.parentNode.insertBefore(tip, q.nextSibling);
     if (close) close.textContent = "رجوع";
+    // in the classroom some stations start with a task done by hand (join the dots, count the squares); the cards come after it
+    var myTip = tip;
+    function cardsNow() { if (TOUR.open === k && tip === myTip && ov.isConnected) makeCards(ov, k); }
+    if (window.SCHOOL360 && SCHOOL360.task && SCHOOL360.task(k, { tip: tip, ready: cardsNow, sound: GS, head: HEAD })) return;
+    makeCards(ov, k);
+  }
+  function makeCards(ov, k) {
     var btns = Array.prototype.slice.call(ov.querySelectorAll(".opt"));
     var a = -k * (2 * Math.PI / TOUR.done.length), n = btns.length, gap = n <= 2 ? 1.12 : Math.min(1.0, 3.1 / n);
     var dir = new T.Vector3(Math.sin(a), 0, -Math.cos(a)), right = new T.Vector3(Math.cos(a), 0, Math.sin(a));
@@ -191,6 +198,7 @@
   }
   function leave() {
     body.classList.remove("tg-open"); tip = null; coolUntil = performance.now() + 1200;
+    if (window.SCHOOL360 && SCHOOL360.leave) SCHOOL360.leave();
     cards.forEach(function (c) { if (!c.fly) drop(c); else c.dropAfter = true; });
     cards = cards.filter(function (c) { return c.fly; });
   }
@@ -252,7 +260,7 @@
     c.b.click();                                     // the tour checks it, speaks, scores and colours
     if (c.b.classList.contains("right")) {
       c.look = "right"; draw(c); c.fly = { t0: performance.now(), from: c.mesh.position.clone() };
-      var f = document.querySelectorAll("[station-badge]")[c.k]; c.fly.to = f ? f.object3D.getWorldPosition(new T.Vector3()) : c.home.clone();
+      var f = document.querySelectorAll("[station-badge]")[c.k], fm = f && f.getObject3D("mesh"); c.fly.to = fm ? fm.getWorldPosition(new T.Vector3()) : f ? f.object3D.getWorldPosition(new T.Vector3()) : c.home.clone();
       cards.forEach(function (x) { if (x !== c) x.fade = performance.now(); });
       if (tip) tip.hidden = true;
       GS.whoosh();

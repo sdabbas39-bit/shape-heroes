@@ -24,6 +24,7 @@
    the edge to run; keyboard: arrows / WASD, Shift to run), footsteps, a music loop and the sounds of each place (wind, birds,
    water at the harbour; a grey, frozen place is silent until its colour comes back). All sound is made in the browser (no
    files, no downloads) and follows the mute button; the music is softer while a hero speaks.
+   Look "real" (default): the Blender-made sky and far world (img/yard360.jpg) light the pieces, like the path-2 classroom.
    Copied into site/ by tools/site_post.py (project-local; the skill's templates are not changed). */
 (function () {
   "use strict";
@@ -267,10 +268,11 @@
     sceneEl.setAttribute("loading-screen", "enabled: false");
     sceneEl.setAttribute("device-orientation-permission-ui", "enabled: false");
     sceneEl.setAttribute("background", "color: " + C.bg);
-    sceneEl.setAttribute("fog", "type: linear; color: " + C.bg + "; near: " + (FILM ? 30 : 20) + "; far: " + (FILM ? 115 : 78));
+    sceneEl.setAttribute("fog", "type: linear; color: " + (REAL ? REAL_FOG : C.bg) + "; near: " + (REAL ? 48 : FILM ? 30 : 20) + "; far: " + (REAL ? 150 : FILM ? 115 : 78));
     sceneEl.setAttribute("g3-loop", "");
     var hemi = document.createElement("a-entity");
-    hemi.setAttribute("light", FILM ? "type: hemisphere; color: #DCEBFF; groundColor: #9CC98A; intensity: 0.78"
+    hemi.setAttribute("light", REAL ? "type: hemisphere; color: #DCEBFF; groundColor: #8FB77A; intensity: 0.22"
+      : FILM ? "type: hemisphere; color: #DCEBFF; groundColor: #9CC98A; intensity: 0.78"
       : "type: hemisphere; color: #ffffff; groundColor: " + col.mix(C.bg, C.ink, 0.2) + "; intensity: 0.62");   // legacy lights in A-Frame 1.6: a cartoon cap gets ~1.0 of its colour
     sceneEl.appendChild(hemi);
     camEl = document.createElement("a-entity");
@@ -308,15 +310,20 @@
   var GRAD = null, GEO = {}, OUTM = null, SUN = null, SUNV = null, skyG = null, shadowFloor = null, birds = [], ripples = [], MIST = null;
   var FX = { low: U.param("fx") === "low", n: 0, t: 0, last: 0, done: false };
   var FILM = U.param("look") !== "toon", BLOB = null, clouds = [], motes = null;
+  /* REAL (default; ?look=film gives the clay film look, ?look=toon the cel look): the same realistic world as the path-2 classroom —
+     a sky, far hills, a town and soft clouds made in Blender (tools/blender/yard360.py → img/yard360.jpg) are the background
+     and the light of every piece (image-based light), the grass is a natural green, and the air fades into that sky. */
+  var REAL = FILM && U.param("look") !== "film", REAL_IMG = "img/yard360.jpg", REAL_FOG = "#B9CFB5";
   var LENS = { on: FILM && U.param("lens") !== "off", focus: 8, ready: false };   // the cinematic lens (post-processing)   // FILM: the animated-film look (soft clay, filmic light)
   /* world themes (?theme=spring|beach|candy|snow); all bright and light, the heroes keep their own colours */
   var THEMES = {
     spring: { sky: ["#38BDF8", "#7DD3FC", "#E0F2FE"], ground: "#5FD68A", tuft: ["#2DBE5F", "#1FA552"], dots: ["rgba(255,255,255,.7)"], hill: "#22C55E", shadow: 0x14532d },
     beach:  { sky: ["#0EA5E9", "#67E8F9", "#ECFEFF"], ground: "#FDE68A", tuft: ["#FBBF24", "#F59E0B"], dots: ["#FFFFFF", "#FDBA74", "#7DD3FC"], hill: "#06B6D4", shadow: 0x92400e },
     candy:  { sky: ["#C084FC", "#F0ABFC", "#FDF4FF"], ground: "#F9A8D4", tuft: ["#F472B6", "#EC4899"], dots: ["#FFFFFF", "#FACC15", "#22D3EE", "#A78BFA"], hill: "#A855F7", shadow: 0x831843 },
-    snow:   { sky: ["#3B82F6", "#93C5FD", "#EFF6FF"], ground: "#F1F7FF", tuft: ["#BAE6FD", "#93C5FD"], dots: ["#FFFFFF", "#E0F2FE"], hill: "#60A5FA", shadow: 0x1e3a8a }
+    snow:   { sky: ["#3B82F6", "#93C5FD", "#EFF6FF"], ground: "#F1F7FF", tuft: ["#BAE6FD", "#93C5FD"], dots: ["#FFFFFF", "#E0F2FE"], hill: "#60A5FA", shadow: 0x1e3a8a },
+    real:   { sky: ["#4A86D8", "#8DB8EC", "#DCEAF8"], ground: "#6C9A46", tuft: ["#557F36", "#47702C"], dots: ["rgba(255,255,255,.35)"], hill: "#4F8F3A", shadow: 0x1a3d12 }
   };
-  var TH = THEMES[U.param("theme")] || THEMES[A.world_theme] || THEMES.spring;
+  var TH = THEMES[U.param("theme")] || (REAL ? THEMES.real : null) || THEMES[A.world_theme] || THEMES.spring;
   function gradMap() {      // three tones of light, like a cartoon
     if (GRAD) return GRAD;
     GRAD = new T.DataTexture(new Uint8Array([160, 160, 160, 255, 215, 215, 215, 255, 255, 255, 255, 255]), 3, 1, T.RGBAFormat);
@@ -408,7 +415,7 @@
     lensInit(rd);
     if (rd && FILM) { rd.toneMapping = T.NeutralToneMapping || T.ACESFilmicToneMapping; rd.toneMappingExposure = T.NeutralToneMapping ? 1.0 : 1.22; }   // neutral: soft highlights, colours stay vivid
     // the sun: soft shadows under every piece; it follows the camera
-    SUN = new T.DirectionalLight(FILM ? 0xFFF0D6 : 0xffffff, FILM ? 0.95 : 0.6); SUNV = new T.Vector3();
+    SUN = new T.DirectionalLight(FILM ? 0xFFF0D6 : 0xffffff, REAL ? 1.5 : FILM ? 0.95 : 0.6); SUNV = new T.Vector3();
     SUN.castShadow = !FX.low;
     var big = Math.min(window.innerWidth, window.innerHeight) > 700;
     SUN.shadow.mapSize.set(big ? 2048 : 1024, big ? 2048 : 1024);
@@ -423,15 +430,18 @@
     sg.fillStyle = gr; sg.fillRect(0, 0, 8, 256);
     sky = new T.Mesh(new T.SphereGeometry(120, 32, 16), flatMat({ map: tex(sc), side: T.BackSide, fog: false, depthWrite: false }));
     sky.renderOrder = -2; skyG.add(sky);
-    sunDisc(skyG);
-    if (FILM) skyClouds(skyG);
+    if (REAL) realSky(root, sky);
+    else { sunDisc(skyG); if (FILM) skyClouds(skyG); }
     var mid = -(total - 1) * STEP / 2;
     // bright cartoon grass with little tufts
     var gc = canvas(256, 256), gg = gc.getContext("2d");
     gg.fillStyle = FILM ? "#FFFFFF" : TH.ground; gg.fillRect(0, 0, 256, 256);
     gg.lineWidth = 3; gg.lineCap = "round"; gg.lineJoin = "round";
-    for (i = 0; i < 42; i++) {
+    if (REAL) { gg.lineWidth = 1.6; }
+    for (i = 0; i < (REAL ? 520 : 42); i++) {
       var gx = 10 + rnd() * 236, gy = 12 + rnd() * 232;
+      if (REAL) { gg.strokeStyle = ["#D4E2C4", "#E6EEDB", "#C3D6AF", "#F2F6EC", "#DCD8C0"][i % 5]; var gh = 4 + rnd() * 7, gl = (rnd() - 0.5) * 4;
+        gg.beginPath(); gg.moveTo(gx, gy); gg.quadraticCurveTo(gx + gl * 0.3, gy - gh * 0.6, gx + gl, gy - gh); gg.stroke(); continue; }
       gg.strokeStyle = FILM ? (i % 3 ? "#E4EEDC" : "#D2E2C8") : i % 3 ? TH.tuft[0] : TH.tuft[1];
       gg.beginPath(); gg.moveTo(gx - 5, gy - 7); gg.lineTo(gx, gy); gg.lineTo(gx + 5, gy - 9); gg.stroke();
     }
@@ -445,7 +455,7 @@
     shadowFloor.rotation.x = -Math.PI / 2; shadowFloor.position.set(0, 0.03, mid); shadowFloor.receiveShadow = true;
     shadowFloor.visible = !FX.low; root.add(shadowFloor);
     }
-    horizon(root, mid);
+    if (!REAL) horizon(root, mid);
     // the training ground texture: a white disc with a honey rim and a dashed blue ring
     var pc = canvas(1024, 1024), pg = pc.getContext("2d");
     pg.fillStyle = C.surface; pg.beginPath(); pg.arc(512, 512, 512, 0, 7); pg.fill();
@@ -644,13 +654,16 @@
     var o = src.clone(true); o.position.set(x, y, z); o.scale.setScalar(sc || 1); o.rotation.y = ry || 0; parent.add(o);
     return o;
   }
+  // real look: the kits' mint leaves and grass become the green of real leaves (other colours stay as they are)
+  var NATURAL = "  { vec3 c0 = diffuseColor.rgb; float teal = smoothstep(0.04, 0.2, min(c0.g, c0.b) - c0.r) * (1.0 - smoothstep(0.12, 0.3, abs(c0.g - c0.b)));\n" +
+    "    diffuseColor.rgb = mix(c0, vec3(c0.g * 0.36, c0.g * 0.62, c0.g * 0.2), teal * 0.9); }\n";
   function townMat(m0, u) {           // the kit's material, matte, with a grey that follows the place
     var m = m0.clone(); m.metalness = 0; m.roughness = Math.max(0.7, m.roughness || 0);
     if (m.map && !m.map.userData.nn) { m.map.userData.nn = true; m.map.magFilter = m.map.minFilter = T.NearestFilter; m.map.generateMipmaps = false; m.map.needsUpdate = true; }
     m.onBeforeCompile = function (sh) {
       sh.uniforms.uGrey = u;
       sh.fragmentShader = "uniform float uGrey;\n" + sh.fragmentShader.replace("#include <color_fragment>",
-        "#include <color_fragment>\n  float gL = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));\n  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(gL * 0.7 + 0.3), uGrey);");
+        "#include <color_fragment>\n" + (REAL ? NATURAL : "") + "  float gL = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));\n  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(gL * 0.7 + 0.3), uGrey);");
     };
     return m;
   }
@@ -848,14 +861,27 @@
     var blur = new T.ShaderMaterial({ uniforms: { tSrc: { value: null }, dir: { value: new T.Vector2() } }, vertexShader: VS, depthTest: false, depthWrite: false,
       fragmentShader: "uniform sampler2D tSrc; uniform vec2 dir; varying vec2 vUv; void main(){ vec3 c = texture2D(tSrc, vUv).rgb * 0.227; c += (texture2D(tSrc, vUv + dir * 1.385).rgb + texture2D(tSrc, vUv - dir * 1.385).rgb) * 0.316; c += (texture2D(tSrc, vUv + dir * 3.231).rgb + texture2D(tSrc, vUv - dir * 3.231).rgb) * 0.070; gl_FragColor = vec4(c, 1.); }" });
     var fin = new T.ShaderMaterial({
-      uniforms: { tSharp: { value: full.texture }, tBlur: { value: a.texture }, tDepth: { value: full.depthTexture }, focus: { value: 8 }, near: { value: 0.05 }, far: { value: 160 }, bloom: { value: 0.32 } },
+      uniforms: { tSharp: { value: full.texture }, tBlur: { value: a.texture }, tDepth: { value: full.depthTexture }, focus: { value: 8 }, near: { value: 0.05 }, far: { value: 160 }, bloom: { value: 0.32 },
+        res: { value: new T.Vector2(1, 1) }, projY: { value: 1 } },
+      defines: REAL && !FX.low ? { AO: 1 } : {},
       vertexShader: VS, depthTest: false, depthWrite: false,
       fragmentShader: [
         "#include <packing>",
-        "uniform sampler2D tSharp, tBlur, tDepth; uniform float focus, near, far, bloom; varying vec2 vUv;",
+        "uniform sampler2D tSharp, tBlur, tDepth; uniform float focus, near, far, bloom, projY; uniform vec2 res; varying vec2 vUv;",
+        "float vz(vec2 uv){ return -perspectiveDepthToViewZ(texture2D(tDepth, uv).x, near, far); }",
         "void main(){",
         "  vec3 sh = texture2D(tSharp, vUv).rgb, bl = texture2D(tBlur, vUv).rgb;",
         "  float d = -perspectiveDepthToViewZ(texture2D(tDepth, vUv).x, near, far);",
+        "  #ifdef AO",
+        "  float occ = 0.0, rpx = clamp(0.55 * projY / d, 2.5, 38.0), j = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 6.283;",
+        "  for (int i = 0; i < 12; i++) {",
+        "    float fi = float(i), an = fi * 2.39996 + j, rr = rpx * (0.25 + 0.75 * fract(fi * 0.618 + 0.1));",
+        "    float dz = d - vz(vUv + vec2(cos(an), sin(an)) * rr / res);",
+        "    occ += smoothstep(0.03, 0.12, dz) * (1.0 - smoothstep(0.5, 1.4, dz));",
+        "  }",
+        "  float ao = 1.0 - 0.5 * occ / 12.0;",
+        "  sh *= ao; bl *= mix(ao, 1.0, 0.5);",
+        "  #endif",
         "  float coc = max(smoothstep(focus * 1.45, focus * 4.2, d) * 0.88, smoothstep(focus * 0.3, focus * 0.12, d) * 0.6);",
         "  vec3 col = mix(sh, bl, coc);",
         "  float lb = dot(bl, vec3(0.2126, 0.7152, 0.0722));",
@@ -880,6 +906,7 @@
       blur.uniforms.tSrc.value = a.texture; blur.uniforms.dir.value.set(1 / qw, 0); pass(blur, b);
       blur.uniforms.tSrc.value = b.texture; blur.uniforms.dir.value.set(0, 1 / qh); pass(blur, a);
       fin.uniforms.focus.value = LENS.focus; fin.uniforms.near.value = cam.near; fin.uniforms.far.value = cam.far;
+      fin.uniforms.res.value.set(w, h); fin.uniforms.projY.value = cam.projectionMatrix.elements[5] * 0.5 * h;
       pass(fin, prev);
     };
     LENS.ready = true;
@@ -925,6 +952,20 @@
       motes.material.opacity = 0.55 + 0.3 * Math.sin(now / 700);
     }
   }
+  function realSky(root, grad) {      // the Blender sky: background + light; the gradient sky stays until the picture has loaded
+    new T.TextureLoader().load(REAL_IMG, function (t) {
+      t.mapping = T.EquirectangularReflectionMapping; t.colorSpace = T.SRGBColorSpace;
+      var sc3 = sceneEl.object3D;
+      sc3.background = t; sc3.environment = t;
+      // the picture's centre is straight ahead (-z); three.js puts +x there: turn it a quarter round
+      if (sc3.backgroundRotation) sc3.backgroundRotation.set(0, REAL_YAW, 0);
+      if (sc3.environmentRotation) sc3.environmentRotation.set(0, REAL_YAW, 0);
+      if ("environmentIntensity" in sc3) sc3.environmentIntensity = 0.6;
+      if ("backgroundIntensity" in sc3) sc3.backgroundIntensity = 1;
+      grad.visible = false;
+    });
+  }
+  var REAL_YAW = Math.PI / 2;
   function horizon(root, mid) {       // far hills and a far town of plane shapes: the world looks deep
     var hillM = [0.3, 0.5].map(function (f) { var m = flatMat({ color: col.mix(TH.hill, C.bg, f) }); m.fog = false; return m; });
     for (var i = 0; i < 30; i++) {
