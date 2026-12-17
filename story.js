@@ -28,6 +28,22 @@
     return String(text).split(/\s+/).map(function (w, i) { return '<span style="--i:' + i + '">' + esc(w) + "</span>"; }).join(" ");
   }
 
+  var F = window.FILM || {};
+  function calm() { return F.reduced ? F.reduced() : (U.reduced ? U.reduced() : false); }
+  function snd(k, a, b) { try { if (U.sfx && U.sfx[k]) U.sfx[k](a, b); } catch (e) { /* silent */ } }
+  // cinema bars: story beats only (a chapter or a run of lines), never under a single game line
+  var cine = null;
+  function bars(on) {
+    if (on && !cine) {
+      cine = el("div", "sy-cine", "<i></i><i></i>");
+      cine.setAttribute("aria-hidden", "true");
+      document.body.appendChild(cine);
+      void cine.offsetWidth; cine.classList.add("on");
+    } else if (!on && cine) {
+      var c = cine; cine = null; c.classList.remove("on");
+      setTimeout(function () { c.remove(); }, calm() ? 0 : 450);
+    }
+  }
   var bar = null, busy = null;
   function card() {
     if (bar) return bar;
@@ -43,10 +59,11 @@
       var t = el("div", "sy-title", (kicker ? '<p class="sy-kicker">' + esc(kicker) + "</p>" : "") + "<h2>" + esc(title) + "</h2>");
       t.setAttribute("role", "status");
       document.body.appendChild(t);
+      bars(true); snd("pop");
       var gone = false;
-      function out() { if (gone) return; gone = true; t.classList.add("out"); setTimeout(function () { t.remove(); res(); }, U.reduced() ? 0 : 380); }
+      function out() { if (gone) return; gone = true; t.classList.add("out"); setTimeout(function () { t.remove(); res(); }, calm() ? 0 : 380); }
       t.addEventListener("click", out);
-      setTimeout(out, U.reduced() ? 1400 : 2600);
+      setTimeout(out, calm() ? 1400 : 2600);
     });
   }
   function play(lines, opts) {
@@ -54,20 +71,26 @@
     lines = (lines || []).filter(function (l) { return l && l.text; });
     if (!lines.length) return Promise.resolve();
     if (busy) return busy;
+    var beat = !!opts.title || lines.length > 1;
     busy = (opts.title ? titleCard(opts.kicker, opts.title) : Promise.resolve()).then(function () {
       return new Promise(function (res) {
         var b = card(), c = b.querySelector(".sy-card"), face = b.querySelector(".sy-face"), name = b.querySelector(".sy-name"),
           text = b.querySelector(".sy-text"), next = b.querySelector(".sy-next"), skip = b.querySelector(".sy-skip"), i = -1;
+        if (beat) bars(true);
+        b.classList.toggle("calm", calm());
         skip.hidden = !!opts.noSkip || lines.length < 2;
         function show(k) {
           i = k;
           var line = lines[k], w = who(line);
-          c.style.setProperty("--who", WHO[w][1]);
+          c.style.setProperty("--who", WHO[w][1]); b.style.setProperty("--who", WHO[w][1]);
           c.classList.toggle("villain", w === "cloud");
           face.src = pic(w);
           name.textContent = WHO[w][0];
           text.innerHTML = words(line.text);
           c.classList.remove("in"); void c.offsetWidth; c.classList.add("in");
+          // the shot: a short silence, then the paper page (the villain gets a low whoosh); the music ducks under the voice
+          if (F.hush) F.hush(140);
+          if (k === 0 && !beat) snd("pop"); else if (w === "cloud") snd("whoosh", 0.5, 0.5); else snd("page");
           next.innerHTML = k === lines.length - 1 ? esc(opts.last || "هيا بنا!") + ' <span aria-hidden="true">←</span>' : 'التالي <span aria-hidden="true">←</span>';
           voice(line);
           if (opts.onLine) { try { opts.onLine(k, line); } catch (e) { /* the story goes on */ } }
@@ -76,8 +99,8 @@
         function end() {
           next.onclick = skip.onclick = null;
           U.stopVoice();
-          b.classList.add("out");
-          setTimeout(function () { b.remove(); bar = null; busy = null; res(); }, U.reduced() ? 0 : 300);
+          b.classList.add("out"); bars(false);
+          setTimeout(function () { b.remove(); bar = null; busy = null; res(); }, calm() ? 0 : 300);
         }
         next.onclick = function () { if (i < lines.length - 1) show(i + 1); else end(); };
         skip.onclick = function () { if (opts.onSkip) { try { opts.onSkip(); } catch (e) { /* ignore */ } } end(); };

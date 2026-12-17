@@ -22,7 +22,17 @@
   var HC = ["#F87171", "#34D399", "#A78BFA", "#FB923C", "#22D3EE", "#FACC15", "#F472B6"];
   var EYE = 1.6, H = 1.15, X = 1.05, RADIUS = 5;
   var started = false;
-  function reduced() { return window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches; }
+  function reduced() { return window.FILM ? FILM.reduced() : window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches; }
+  // the film kit (film.js): sounds, easing, arcs. Without it the heroes still work, silently and on plain curves.
+  var FX = window.FILM || {
+    ease: { outCubic: function (p) { return 1 - Math.pow(1 - p, 3); }, inCubic: function (p) { return p * p * p; }, inOutCubic: function (p) { return p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2; } },
+    arc: function (a, b, h, p) { return { x: a.x + (b.x - a.x) * p, y: a.y + (b.y - a.y) * p + h * 4 * p * (1 - p), z: a.z + (b.z - a.z) * p }; }
+  };
+  function sfx(name, a, b) { var s = window.FILM && FILM.sfx; if (s && s[name]) s[name](a, b); }
+  // a landing: squash (y ×0.85, x ×1.1), then one overshoot and settle — x/y only, the heroes are flat plates
+  function land(q) { var a = Math.pow(1 - q, 2) * Math.cos(q * Math.PI * 3); return { x: 1 + 0.1 * a, y: 1 - 0.15 * a }; }
+  // a question is on screen: the world holds still (DIRECTION.md: nothing moves while the pupil reads or answers)
+  function asking() { var T0 = window.TOUR; return !!T0 && T0.open >= 0 && !T0.done[T0.open]; }
 
   function whenScene(cb) {
     var t = setInterval(function () {
@@ -270,7 +280,7 @@
         "display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:16px;background:var(--surface,#fff);color:var(--ink,#0F172A);" +
         "border:3px solid var(--accent2,#F59E0B);box-shadow:0 6px 16px rgba(15,23,42,.16);font:700 15px/1.35 var(--head,sans-serif)}" +
         ".t-hunt svg{flex:none;width:22px;height:22px}.t-hunt b{flex:none;padding:1px 9px;border-radius:999px;background:var(--accent2,#F59E0B);color:#1F1300}" +
-        ".t-hunt.bad{border-color:var(--bad,#EF4444)}.t-hunt.good{border-color:var(--ok,#22C55E)}.t-hunt.won{border-color:var(--ok,#22C55E);background:var(--ok-tint,#DCFCE7)}" +
+        ".t-hunt.bad{border-color:#94A3B8;background:#F1F5F9}.t-hunt.good{border-color:#FFC21A}.t-hunt.won{border-color:#FFC21A;background:#FFF4CC}" +
         ".t-hunt.pop{animation:t-pop .45s cubic-bezier(.3,1.6,.5,1)}@keyframes t-pop{40%{transform:scale(1.06)}}" +
         "@media (prefers-reduced-motion:reduce){.t-hunt.pop{animation:none}}";
       document.head.appendChild(css);
@@ -294,7 +304,7 @@
         var rim = new T.Mesh(new T.PlaneGeometry(w + 0.08, h + 0.08), flat({ color: "#ffffff" })); rim.position.z = -0.005; tilt.add(rim);
         var face = new T.Mesh(new T.PlaneGeometry(w, h), flat({ color: HC[(i * 3 + 1) % 7] })); tilt.add(face);
         world.add(g);
-        var it = { g: g, spin: spin, halo: halo, sq: sq, tilted: sp[4] % 90 !== 0, small: size < 0.45, got: false, k: i, pick: [face, rim, halo], shakeAt: 0 };
+        var it = { g: g, spin: spin, halo: halo, face: face, c0: face.material.color.clone(), sq: sq, tilted: sp[4] % 90 !== 0, small: size < 0.45, got: false, k: i, pick: [face, rim, halo], shakeAt: 0 };
         [face, rim, halo].forEach(function (m) { m.userData.hunt = it; });
         items.push(it);
       });
@@ -349,16 +359,19 @@
         if (hits.length) tap(hits[0].object.userData.hunt);
       });
       setTimeout(showChip, 1200);
-      function tick(now) {
+      var GREY = new T.Color(0.8, 0.82, 0.86);
+      function tick(now, wt) {          // wt = the world's clock: it stops while a question is on screen
         items.forEach(function (it) {
           if (!it.g.visible) return;
-          var w = 0.5 + 0.5 * Math.sin(now / 420 + it.k);
+          var w = 0.5 + 0.5 * Math.sin(wt / 420 + it.k);
           it.halo.material.opacity = calm ? 0.8 : 0.55 + 0.45 * w;
-          if (!calm) { it.spin.position.y = Math.sin(now / 900 + it.k * 1.7) * 0.06; it.spin.rotation.y = Math.sin(now / 1600 + it.k) * 0.35; }
-          if (it.shakeAt) {
-            var q = Math.min(1, (now - it.shakeAt) / 500);
-            it.spin.position.x = Math.sin(q * Math.PI * 6) * 0.08 * (1 - q);
-            if (q >= 1) { it.shakeAt = 0; it.spin.position.x = 0; }
+          if (!calm) { it.spin.position.y = Math.sin(wt / 900 + it.k * 1.7) * 0.06; it.spin.rotation.y = Math.sin(wt / 1600 + it.k) * 0.35; }
+          if (it.shakeAt) {             // wrong: a soft grey dim and a small shake
+            var q = Math.min(1, (now - it.shakeAt) / 700);
+            it.spin.position.x = q < 0.72 ? Math.sin(q / 0.72 * Math.PI * 6) * 0.08 * (1 - q / 0.72) : 0;
+            it.face.material.color.copy(it.c0).lerp(GREY, 0.6 * (1 - q * q));
+            it.halo.material.opacity *= 0.25 + 0.75 * q;
+            if (q >= 1) { it.shakeAt = 0; it.spin.position.x = 0; it.face.material.color.copy(it.c0); }
           }
           if (it.goneAt && now >= it.goneAt) {
             var u = Math.min(1, (now - it.goneAt) / 650);
@@ -395,7 +408,8 @@
     function tintTick(now, dt, st) {
       if (school) {
         for (var q = 0; q < total; q++) {
-          var w = st && st[q] ? 0 : (drained && now >= drainAt + q * 260 ? 1 : 0);
+          // a station's colour comes back when its right card lands (tour-school.js makes it a wave from the lit spot)
+          var w = st && st[q] && !(school.held && school.held(q)) ? 0 : (drained && now >= drainAt + q * 260 ? 1 : 0);
           sg[q] += (w - sg[q]) * Math.min(1, dt * 2.4);
         }
         school.grey(sg);
@@ -413,51 +427,69 @@
     }
 
     /* ---- every frame ---- */
-    var last = 0;
+    var last = 0, wt = 0, still = 0;
     (function frame(now) {
       var dt = last ? Math.min(0.05, (now - last) / 1000) : 0; last = now;
-      mixers.forEach(function (a) { a.m.update(dt); });
+      // while a question is on screen the world's clock eases to a stop: idle loops, the cloud and the shining tiles
+      // hold still; a celebration already under way (a jump) still finishes
+      still += ((asking() ? 1 : 0) - still) * Math.min(1, dt * 6);
+      var wdt = dt * (1 - still); wt += wdt * 1000;
+      mixers.forEach(function (a) { a.m.update(a.cur === "idle" || a.cur === "float" ? wdt : dt); });
       var st = window.TOUR && window.TOUR.done, open = window.TOUR ? window.TOUR.open : -1;
       var count = st ? st.filter(Boolean).length : 0;
       people.forEach(function (p) {
         if (p.fly) {
+          // out of the teacher's book: pop out, fly on an arc (stretched at take-off and before landing), land with a squash
           var fu = (now - p.t0) / 1100;
           if (fu < 0) { p.hold.scale.setScalar(0.001); }
           else {
-            if (!p.fly.out) { p.fly.out = 1; burst(p.fly.w, COLORS[p.id] || C.accent2, 10, 0.8); }
-            fu = Math.min(1, fu); var fe = fu * fu * (3 - 2 * fu);
-            p.hold.position.lerpVectors(p.fly.from, p.fly.to, fe); p.hold.position.y += Math.sin(Math.PI * fu) * 1.3;
-            p.hold.scale.setScalar(0.25 + 0.75 * fe);
-            if (fu >= 1) { p.hold.position.copy(p.fly.to); p.fly = null; play(p.anim, "jump"); }
+            if (!p.fly.out) { p.fly.out = 1; burst(p.fly.w, COLORS[p.id] || C.accent2, 10, 0.8); sfx("whoosh", 0.8 + 0.1 * p.k, 0.9); }
+            fu = Math.min(1, fu);
+            var fp = 0.35 * fu + 0.65 * FX.ease.inOutCubic(fu), fa = FX.arc(p.fly.from, p.fly.to, 1.3, fp);
+            var fs = 0.25 + 0.75 * FX.ease.outCubic(Math.min(1, fu * 1.4)), str = 0.8 * Math.abs(1 - 2 * fu);
+            p.hold.position.set(fa.x, fa.y, fa.z);
+            p.hold.scale.set(fs * (1 - 0.08 * str), fs * (1 + 0.12 * str), fs);
+            if (fu >= 1) { p.hold.position.copy(p.fly.to); p.fly = null; p.landAt = now; sfx("thud", 0.45); }
           }
+        } else if (p.landAt) {
+          var lq = Math.min(1, (now - p.landAt) / 480), ls = land(lq);
+          p.hold.scale.set(ls.x, ls.y, 1);
+          if (lq >= 1) { p.landAt = 0; p.hold.scale.setScalar(1); }
         } else {
           var g = Math.min(1, (now - p.t0) / 600), e = 1 + 2.7 * Math.pow(g - 1, 3) + 1.7 * Math.pow(g - 1, 2);
           p.hold.scale.setScalar(Math.max(0.001, calm ? 1 : e));
         }
-        if (!calm && !p.anim) p.jump.rotation.y = Math.sin(now / 1500 + p.k + p.j) * 0.25;
+        if (!calm && !p.anim) p.jump.rotation.y = Math.sin(wt / 1500 + p.k + p.j) * 0.25;
         if (st && st[p.k] && !p.done && open < 0) {
           p.done = true;
           setTimeout(function () {
             if (!play(p.anim, "jump")) p.jumpAt = performance.now();
             p.jump.updateMatrixWorld(true);
             burst(p.jump.localToWorld(new T.Vector3(0, H * 0.9, 0)), COLORS[p.id] || C.accent2, 14, 1);
+            if (!calm) {               // foley follows the jump: take-off after the wind-up, then the landing
+              setTimeout(function () { sfx("whoosh", 1.1, 0.45); }, 300);              // the clip leaves the ground at 0.30 s (tools/hero_anim.py)
+              setTimeout(function () { sfx("thud", 0.5); }, p.jumpAt ? 880 : 860);   // and lands at 0.86 s
+            }
           }, p.j * 180);
         }
-        if (p.jumpAt && now >= p.jumpAt) {   // no clips: a simple hop
-          var q = Math.min(1, (now - p.jumpAt) / 900);
-          p.jump.position.y = Math.sin(Math.PI * q) * 0.5;
-          if (q >= 1) { p.jumpAt = 0; p.jump.position.y = 0; }
+        if (p.jumpAt && now >= p.jumpAt) {   // no clips: a simple hop with a wind-up and a landing squash (x/y only)
+          var q = Math.min(1, (now - p.jumpAt) / 1100), hy = 0, sx = 1, sy = 1;
+          if (q < 0.15) { sy = 1 - 0.12 * Math.sin(q / 0.15 * Math.PI / 2); sx = 1 + 0.06 * Math.sin(q / 0.15 * Math.PI / 2); }
+          else if (q < 0.8) { var hq = (q - 0.15) / 0.65; hy = 4 * hq * (1 - hq) * 0.5; sy = 1 + 0.1 * Math.abs(1 - 2 * hq); sx = 1 - 0.07 * Math.abs(1 - 2 * hq); }
+          else { var lz = land((q - 0.8) / 0.2); sx = lz.x; sy = lz.y; }
+          p.jump.position.y = hy; p.jump.scale.set(sx, sy, 1);
+          if (q >= 1) { p.jumpAt = 0; p.jump.position.y = 0; p.jump.scale.setScalar(1); }
         }
       });
-      hunt.tick(now);
+      hunt.tick(now, wt);
       tintTick(now, dt, st);
-      floaters.forEach(function (m) { if (!calm) { m.rotation.z += m.userData.spin * dt; m.position.y = m.userData.y + Math.sin(now / 1700 + m.userData.k) * 0.15; } });
+      floaters.forEach(function (m) { if (!calm) { m.rotation.z += m.userData.spin * wdt; m.position.y = m.userData.y + Math.sin(wt / 1700 + m.userData.k) * 0.15; } });
       // the cloud: smaller with every answer; it flees when all are done
       if (cloud && !cloudGone) {
         var want = (cloud.userData.s0 || 1.25) * (1 - 0.1 * count);
         cloud.userData.s += (want - cloud.userData.s) * Math.min(1, dt * 3);
         cloud.scale.setScalar(cloud.userData.s);
-        if (!calm) cloud.position.y = cloud.userData.y + Math.sin(now / 1300) * 0.12;
+        if (!calm) cloud.position.y = cloud.userData.y + Math.sin(wt / 1300) * 0.12;
       }
       if (st && count === st.length && !allDone && open < 0) {
         allDone = true;
@@ -465,10 +497,14 @@
           if (cloud) {
             var c0 = cloud.position.clone(); cloudGone = true;
             burst(c0, "#ffffff", 28, 1.6); burst(c0, C.accent2, 12, 1.2);
-            var t0 = performance.now();
+            // it flees on an arc, faster and faster (ease-in), out through the big window on the left; reduced motion: it fades in place
+            var out = school ? new T.Vector3(-6.4, 2.1, 0.2) : c0.clone().add(new T.Vector3(0, 3, 0));
+            var t0 = performance.now(), dur = calm ? 500 : 1500, s0 = cloud.userData.s;
+            if (!calm) sfx("whoosh", 1.6, 1.0);
             (function flee(n) {
-              var u = Math.min(1, (n - t0) / 1100);
-              cloud.position.y = c0.y + u * 3; cloud.scale.setScalar(Math.max(0.001, cloud.userData.s * (1 - u)));
+              var u = Math.min(1, (n - t0) / dur);
+              if (!calm) { var fa = FX.arc(c0, out, 1.1, FX.ease.inCubic(u)); cloud.position.set(fa.x, fa.y, fa.z); }
+              cloud.scale.setScalar(Math.max(0.001, s0 * (1 - (calm ? u : 0.8 * FX.ease.inCubic(u)))));
               if (u < 1) requestAnimationFrame(flee); else cloud.visible = false;
             })(t0);
             if (window.Story) setTimeout(function () { window.Story.outro("path2", { last: "حسنًا" }); }, 1300);
@@ -480,6 +516,7 @@
               burst(p.jump.localToWorld(new T.Vector3(0, H * 0.9, 0)), COLORS[p.id] || C.accent2, 10, 1.2);
             }, 500 + i * 160);
           });
+          if (!calm) { setTimeout(function () { sfx("whoosh", 1.2, 0.6); }, 680); setTimeout(function () { sfx("thud", 0.7); }, 1550); }
           if (U.confetti) U.confetti(3200);
         }, 700);
       }

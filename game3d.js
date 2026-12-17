@@ -30,6 +30,10 @@
   "use strict";
   var U = window.UI;
   if (!U) return;
+  /* the shared «فلم ستوديو» kit (film.js, loaded before this file): one sound per meaning, the music level under voice, easing.
+     (FILM further down is this file's own look flag, so the kit is KIT here.) */
+  var KIT = window.FILM || null;
+  function sfx(k, a, b) { try { if (U.sfx && U.sfx[k]) U.sfx[k](a, b); } catch (e) { /* silent */ } }
   var S = U.data, $ = U.$, ID = S.identity || {}, C = U.C, col = U.color;
   var n = parseInt(U.param("path"), 10);
   var paths = S.paths || [];
@@ -284,7 +288,7 @@
     stage.appendChild(sceneEl);
     if (FILM) {
       var vg = document.createElement("div"); vg.className = "g3-vignette"; vg.setAttribute("aria-hidden", "true");
-      vg.style.cssText = "position:absolute;inset:0;pointer-events:none;z-index:1;border-radius:inherit;background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,0) 60%,rgba(30,41,59,.22) 100%)";
+      vg.style.cssText = "position:absolute;inset:0;pointer-events:none;z-index:1;border-radius:inherit;background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,0) 60%,rgba(30,41,59,.13) 100%)";   // a vignette stays ≤ 15 %
       stage.appendChild(vg);
     }
     ["t", "b"].forEach(function (k) { var b = document.createElement("div"); b.className = "g3-lb g3-lb-" + k; b.setAttribute("aria-hidden", "true"); stage.appendChild(b); });
@@ -394,7 +398,8 @@
   }
   var HEADS = [["circle", 1.24, 1.24], ["tri", 1.3, 1.15], ["sq", 1.05, 1.05], ["hex", 1.24, 1.24], ["rect", 1.4, 0.8]];
   function shapeHead(hk, color, x, y, d) { var h = HEADS[hk]; return slab(h[0], h[1], h[2], color, d, x, y, 0); }
-  function lowFx() { FX.low = true; LENS.on = false; if (SUN) SUN.castShadow = false; if (shadowFloor) shadowFloor.visible = false; if (OUTM) OUTM.visible = false; }
+  function lowFx() { FX.low = true; LENS.on = false; if (SUN) SUN.castShadow = false; if (KEYL) { KEYL.parent.remove(KEYL.target); KEYL.parent.remove(KEYL); KEYL = null; }   // shaders rebuild here anyway; the key keeps its glow, halo and soft vignette
+    if (shadowFloor) shadowFloor.visible = false; if (OUTM) OUTM.visible = false; }
 
   /* a small seeded random, so the HQ looks the same every time */
   var seed = 7;
@@ -422,6 +427,9 @@
     var scam = SUN.shadow.camera; scam.left = -17; scam.right = 17; scam.top = 17; scam.bottom = -17; scam.near = 0.5; scam.far = 70; scam.updateProjectionMatrix();
     SUN.shadow.bias = -0.0006; SUN.shadow.normalBias = 0.03; SUN.shadow.radius = FILM ? 6 : 4;
     root.add(SUN); root.add(SUN.target);
+    // the key light of a learn line: a soft daylight spot from beside the camera (made now, dark, so no shader is rebuilt later)
+    if (!FX.low) { KEYL = new T.SpotLight(0xFFF7EA, 0, 0, 0.4, 0.65, 0); KEYL.castShadow = false;
+    root.add(KEYL); root.add(KEYL.target); }
     // sky: a bright blue at the top, the page colour at the horizon; it follows the camera
     skyG = new T.Group(); root.add(skyG);
     var sc = canvas(8, 256), sg = sc.getContext("2d"), gr = sg.createLinearGradient(0, 0, 0, 256);
@@ -786,7 +794,7 @@
     var pick = new T.Mesh(new T.PlaneGeometry(1.7, 1.7), flatMat({ transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide }));
     pick.userData.keep = true; g.add(pick);
     var t = { g: g, face: face, c0: c0, kind: kind, ok: ok, found: false, st: st };
-    pick.userData = { keep: true, onPick: function () { huntPick(t); }, live: function () { return !!HUNT && HUNT.k === st.k && !t.found; } };
+    pick.userData = { keep: true, onPick: function () { huntPick(t); }, live: function () { return !!HUNT && HUNT.ready && HUNT.k === st.k && !t.found; } };
     stPicks.push(pick);
     return t;
   }
@@ -800,15 +808,20 @@
     if (!TOWN.ok || !st.hunt) { done(); return; }
     var nm = SHAPE_AR[st.hkind], need = st.hunt.filter(function (t) { return t.ok && !t.found; }).length;
     if (!need) { done(); return; }
-    HUNT = { k: k, n: 0, need: need, done: done, hint: null };
+    var h = HUNT = { k: k, n: 0, need: need, done: done, hint: null, ready: false };
     G.busy = true; stage.classList.add("g3-far"); goBtn.hidden = true;
-    kindPrompt("صيّاد الأشكال", "اعثر على " + U.ar(need) + " " + nm.pl + " في «" + st.name + "»");
-    say("ابحث في المباني حولك، واضغط على " + nm.def + ".");
+    kindPrompt("صيّاد الأشكال", "«" + st.name + "»"); say("");
     keysBox.innerHTML = "";
-    var hb = U.el("button", "btn ghost g3-hintbtn", "ساعدني 💡"); hb.type = "button";
-    hb.addEventListener("click", function () { huntHint(); });
-    stage.appendChild(hb); HUNT.hb = hb;
-    moveCam(huntPose(k), U.reduced() ? 200 : 1400, 0.5);
+    // the camera turns to the town first; the question comes when it has stopped (never move under a question)
+    moveCam(huntPose(k), U.reduced() ? 200 : 1400, 0.5, function () {
+      if (HUNT !== h) return;
+      h.ready = true;
+      kindPrompt("صيّاد الأشكال", "اعثر على " + U.ar(need) + " " + nm.pl + " في «" + st.name + "»");
+      say("ابحث في المباني حولك، واضغط على " + nm.def + ".");
+      var hb = U.el("button", "btn ghost g3-hintbtn", "ساعدني 💡"); hb.type = "button";
+      hb.addEventListener("click", function () { huntHint(); });
+      stage.appendChild(hb); h.hb = hb;
+    });
     var b = stationBase(k), sd = k % 2 ? 1 : -1;
     cloudSlide(cloud ? huntPose(k).p.x - sd * 1.8 - cloud.userData.x : 0);          // the cloud drifts behind the camera while we look at the town
   }
@@ -818,7 +831,7 @@
     tw(U.reduced() ? 100 : 1300, function (p) { cloud.userData.dx = d0 + (to - d0) * easeIO(p); }, function () { cloud.userData.dx = to; });
   }
   function huntHint() {
-    if (!HUNT) return;
+    if (!HUNT || !HUNT.ready) return;
     var t = ST[HUNT.k].hunt.filter(function (x) { return x.ok && !x.found; })[0];
     if (!t) return;
     if (HUNT.hint === t) { huntPick(t); return; }                     // pressed again: it counts (the keyboard way)
@@ -827,17 +840,18 @@
     say("انظر إلى الشكل الذي يقفز! اضغط عليه، أو اضغط «ساعدني» مرة أخرى.");
   }
   function huntPick(t) {
-    if (!HUNT || t.found || HUNT.k !== t.st.k) return;
+    if (!HUNT || !HUNT.ready || t.found || HUNT.k !== t.st.k) return;
     var nm = SHAPE_AR[t.st.hkind], wp = t.g.getWorldPosition(new T.Vector3());
-    if (!t.ok) {
+    if (!t.ok) {     // wrong: the soft knock and a small shake side to side (the shape is not turned: it stays the same shape)
       U.sfx.wrong();
-      var r0 = t.g.rotation.z;
-      tw(420, function (p) { t.g.rotation.z = r0 + Math.sin(p * Math.PI * 4) * 0.18 * (1 - p); }, function () { t.g.rotation.z = r0; });
+      var x0 = t.g.position.x;
+      tw(420, function (p) { t.g.position.x = x0 + Math.sin(p * Math.PI * 6) * 0.07 * (1 - p); }, function () { t.g.position.x = x0; });
       say("انظر جيدًا: هذا الشكل " + SHAPE_AR[t.kind].one + "، ونحن نبحث عن " + nm.def + ".");
       return;
     }
     t.found = true; HUNT.n += 1; HUNT.hint = null;
     U.sfx.right(); burst(wp, t.c0.getStyle(), 12, 0.9);
+    setTimeout(function () { sfx("sparkle"); }, 120);   // found: its colour comes back with a sparkle
     var g0 = t.face.material.color.clone();
     tw(500, function (p) { t.face.material.color.copy(g0).lerp(t.c0, p); t.g.scale.setScalar(1 + 0.35 * Math.sin(Math.PI * p)); });
     if (HUNT.n < HUNT.need) { say("أحسنت! هذا الشكل " + nm.one + ". وجدتَ " + U.ar(HUNT.n) + " من " + U.ar(HUNT.need) + ".", "good"); return; }
@@ -914,7 +928,8 @@
   function focusTick(dt) {             // the lens focuses on what matters: Captain Circle, the heroes, or where the camera looks
     if (!LENS.on || !camEl) return;
     var o = camObj(), dy = Math.tan(-o.rotation.x), ground = dy > 0.05 ? Math.min(28, o.position.y / dy) : 24, want = ground;
-    if (o.position.y < EYE + 0.3) want = -HERO_Z + 0.4;                    // in the training ground: the heroes
+    if (KEY.obj && KEY.want) want = o.position.distanceTo(KEY.c);          // a learn line: the lit shape is the sharpest thing
+    else if (o.position.y < EYE + 0.3) want = -HERO_Z + 0.4;               // in the training ground: the heroes
     else if (document.body.classList.contains("g3-film") && cloud && cloud.visible) want = o.position.distanceTo(cloud.position);
     else if (guide && guide.visible) want = Math.max(ground, o.position.distanceTo(guide.position) + 0.4);   // the captain and the way ahead stay sharp
     LENS.focus += (Math.max(2.5, want) - LENS.focus) * (1 - Math.exp(-dt * 4));
@@ -1141,6 +1156,122 @@
     if (U.reduced()) dur = Math.min(dur, 180);
     tweens.push({ t0: performance.now(), dur: dur, fn: fn, done: done });
   }
+  function twStop(t) { var i = t ? tweens.indexOf(t) : -1; if (i >= 0) tweens.splice(i, 1); }
+
+  /* ---------- learning first: the pupil reads or chooses → nothing moves, the camera is locked ---------- */
+  var HOLD = 0;
+  function choosing() {
+    if (G.mode !== "3d") return false;
+    if (HUNT) return !!HUNT.ready;
+    return !G.busy && (BOSS.on || (G.wait === -1 && cards.length > 0));
+  }
+  function holdIdle(on) {      // the heroes rest in their plain pose (the idle clip's first frame) while the pupil compares shapes
+    targets.forEach(function (t) {
+      var a = animOf(t), act = a && a.act.idle;
+      if (!act || a.cur !== "idle") return;
+      if (on && !act.paused) { act.time = 0; act.paused = true; }
+      else if (!on && act.paused) act.paused = false;
+    });
+  }
+
+  /* ---------- key light (the eye goes to the brightest spot): the shape a hero talks about gets a soft daylight glow and a
+     little light of its own, and the lens focuses on it; the rest of the view dims by at most 13 % (never dark, never gold —
+     gold means right). ---------- */
+  var KEY = { obj: null, st: null, f: 0, want: 0, mats: [], tints: [], halo: null, c: null, r: 1, el: null }, KEYW = null, KD = null, KEYL = null;
+  function keyOn(obj, st) {
+    keyOff(true);
+    if (!obj || !sceneEl) return;
+    obj = obj.userData.focus || obj;      // a landmark may name its main shape (the wheel of the circles' park)
+    KEY.st = st || null;
+    KEYW = KEYW || new T.Color(1, 0.98, 0.94); KD = KD || new T.Vector3();
+    obj.updateMatrixWorld(true);
+    var box = new T.Box3().setFromObject(obj), sz = box.getSize(new T.Vector3());
+    KEY.obj = obj; KEY.c = box.getCenter(new T.Vector3()); KEY.r = Math.min(3, Math.max(0.6, Math.max(sz.x, sz.y) * 0.5)); KEY.want = 1; KEY.mats = [];
+    obj.traverse(function (o) {
+      var m = o.isMesh ? o.material : null;
+      if (m && m.emissive && KEY.mats.indexOf(m) < 0) { m.userData.e0 = m.emissive.clone(); KEY.mats.push(m); }
+    });
+    // in a grey place the light also brings back a little of the shape's own colour, so its outline stands out against the
+    // bright sky; the full colour still comes back only when the task is solved
+    KEY.tints = KEY.st ? KEY.st.tint.filter(function (t) { return t.m && KEY.mats.indexOf(t.m) >= 0; }) : [];
+    if (!KEY.halo) {
+      var hc = canvas(128, 128), hg = hc.getContext("2d"), rg = hg.createRadialGradient(64, 64, 2, 64, 64, 64);
+      rg.addColorStop(0, "rgba(255,255,255,.9)"); rg.addColorStop(0.4, "rgba(255,253,246,.5)"); rg.addColorStop(1, "rgba(255,253,246,0)");
+      hg.fillStyle = rg; hg.fillRect(0, 0, 128, 128);
+      var hm = new T.SpriteMaterial({ map: tex(hc), transparent: true, depthWrite: false, opacity: 0, fog: false }); hm.toneMapped = false;
+      KEY.halo = new T.Sprite(hm); sceneEl.object3D.add(KEY.halo);
+    }
+    KEY.halo.visible = true; KEY.halo.scale.setScalar(KEY.r * 3);
+    if (!KEY.el) { KEY.el = U.el("div", "g3-key"); KEY.el.setAttribute("aria-hidden", "true"); stage.appendChild(KEY.el); }
+  }
+  function keyOff(now) {
+    KEY.want = 0;
+    if (!now) return;
+    KEY.mats.forEach(function (m) { if (m.userData.e0) m.emissive.copy(m.userData.e0); });
+    (KEY.tints || []).forEach(function (t) { tintSet(t, KEY.st.grey); });
+    KEY.mats = []; KEY.tints = []; KEY.obj = null; KEY.f = 0;
+    if (KEYL) KEYL.intensity = 0;
+    if (KEY.halo) { KEY.halo.visible = false; KEY.halo.material.opacity = 0; }
+    if (KEY.el) KEY.el.style.opacity = "0";
+    var vg0 = stage && stage.querySelector(".g3-vignette"); if (vg0) vg0.style.opacity = "";
+  }
+  function keyTick(dt) {
+    if (!KEY.obj) return;
+    KEY.f += (KEY.want - KEY.f) * Math.min(1, dt * 3.5);
+    if (!KEY.want && KEY.f < 0.01) { keyOff(true); return; }
+    var f = KEY.f, cp = camObj().position;
+    KEY.mats.forEach(function (m) { m.emissive.copy(m.userData.e0).lerp(KEYW, 0.1 * f); });
+    KEY.tints.forEach(function (t) { tintSet(t, KEY.st.grey * (1 - 0.5 * f)); });
+    KD.subVectors(KEY.c, cp).normalize();
+    if (KEYL) {                       // the spot keeps the shape's own shading: lit faces brighten, the sky and the town do not
+      var dk = Math.max(1, cp.distanceTo(KEY.c));
+      KEYL.position.set(cp.x - KD.z * 1.6, cp.y + 2.4, cp.z + KD.x * 1.6);
+      KEYL.target.position.copy(KEY.c);
+      KEYL.angle = Math.max(0.08, Math.min(0.7, Math.atan(KEY.r * 1.35 / dk)));
+      KEYL.intensity = 1.25 * f;
+    }
+    KEY.halo.position.copy(KEY.c).addScaledVector(KD, KEY.r * 0.9);      // behind the shape: a glow round it, never a veil over it
+    KEY.halo.material.opacity = 0.42 * f;
+    var s = toScreen(KEY.halo, 0), fr = frame(), d = Math.max(1, cp.distanceTo(KEY.c));
+    var rad = KEY.r / d / Math.tan(sceneEl.camera.fov * DEG / 2) * fr.h / 2;
+    KEY.el.style.setProperty("--kx", Math.round(s.x) + "px"); KEY.el.style.setProperty("--ky", Math.round(s.y) + "px");
+    KEY.el.style.setProperty("--kr", Math.round(Math.max(60, rad)) + "px");
+    KEY.el.style.opacity = f.toFixed(3);
+    var vg = stage.querySelector(".g3-vignette"); if (vg) vg.style.opacity = (1 - f).toFixed(3);   // the key's soft vignette replaces the usual one: together they never dim more than 13 %
+  }
+
+  /* ---------- camera grammar: push-in on a learn line, crane on a win (heroShot), locked on every challenge ---------- */
+  var LEARN = { k: -1, tw: null };
+  function camGlide(to, dur, done) { moveCam(to, dur, 0, done); return tweens[tweens.length - 1]; }
+  function learnShot(k) {      // turn to the place's landmark (the shape the hero talks about) — a medium shot — then a slow push-in (≈5 %)
+    var st = ST[k];
+    LEARN.k = k; LEARN.tw = null;
+    if (!st || !st.lm || !KEY.c || U.reduced()) return;
+    var p0 = arenaPose(k).p, c = KEY.c;
+    p0.x += (c.x > p0.x ? 1 : -1) * 2.9;           // a step to the landmark's side: the station's gate stays out of the line of sight
+    var v = new T.Vector3(c.x - p0.x, 0, c.z - p0.z), D = v.length();
+    v.normalize();
+    // the free window of the picture: below the level card, above the story card (taller on a phone)
+    var cam = sceneEl.camera, th = Math.tan(cam.fov * DEG / 2), tw2 = th * cam.aspect, fr = frame(), lr = $("level").getBoundingClientRect();
+    var sr = sceneEl.canvas.getBoundingClientRect(), topF = Math.max(0.05, Math.min(0.3, (lr.bottom - sr.top) / Math.max(1, fr.h)));
+    var botF = fr.w < 600 || fr.h < 600 ? 0.64 : 0.73, avail = Math.max(0.3, botF - topF), mid = 1 - (topF + botF);   // mid: the window's centre in NDC
+    // how close: the shape fills about 70 % of that window's height (a phone's narrow screen comes closer)
+    var box = new T.Box3().setFromObject(KEY.obj), sz = box.getSize(new T.Vector3());
+    var want = Math.max(sz.y / 2 / (0.7 * avail * th), Math.max(sz.x, sz.z) / 2 / (0.8 * tw2)), f1 = Math.max(0.12, Math.min(0.36, 1 - want / D));
+    var up = Math.atan(mid * th) / DEG;            // aim below the shape so it sits in the middle of the free window
+    function pose(f) {
+      var p = p0.clone().addScaledVector(v, D * f); p.y = EYE + 0.35;
+      var dx = c.x - p.x, dz = c.z - p.z;
+      return { p: p, yaw: Math.atan2(-dx, -dz) / DEG, pitch: Math.atan2(c.y - p.y, Math.hypot(dx, dz)) / DEG - up };
+    }
+    LEARN.tw = camGlide(pose(f1), 1400, function () { if (LEARN.k === k) LEARN.tw = camGlide(pose(f1 + 0.05), 8000); });
+  }
+  function learnEnd() { twStop(LEARN.tw); LEARN.tw = null; LEARN.k = -1; keyOff(false); }
+  function toArena(k, next) {  // every challenge starts from the locked training-ground shot
+    var a = arenaPose(k), o = camObj();
+    if (o.position.distanceTo(a.p) < 0.02 && Math.abs(o.rotation.y) < 0.002 && Math.abs(o.rotation.x - a.pitch * DEG) < 0.002) { next(); return; }
+    moveCam(a, U.reduced() ? 200 : 900, 0, next);
+  }
   function step(now) {
     var dt = lastNow ? Math.min(0.05, (now - lastNow) / 1000) : 0; lastNow = now;
     for (var m = 0; m < mixers.length; m++) mixers[m].mixer.update(dt);
@@ -1169,13 +1300,15 @@
       t.fn(p);
       if (p >= 1) { tweens.splice(tweens.indexOf(t), 1); if (t.done) t.done(); }
     }
-    var calm = U.reduced();
+    var calm = U.reduced(), still = choosing();
+    // learning first: while the pupil reads a question or chooses, the heroes, the cards and the cloud hold still
+    HOLD += ((still ? 1 : 0) - HOLD) * Math.min(1, dt * 6);
+    holdIdle(still);
+    keyTick(dt);
     if (!calm) {
-      targets.forEach(function (t, k) {
-        t.bob.position.y = Math.sin(now / 520 + k * 1.3) * 0.03;
-        t.bob.rotation.y = Math.sin(now / 1500 + k) * 0.22;
+      targets.forEach(function (t, k) {      // a quiet bob; heroes always face the camera (no turning)
+        t.bob.position.y = Math.sin(now / 520 + k * 1.3) * 0.03 * (1 - HOLD);
       });
-      cards.forEach(function (c, k) { if (c.state === "pool" && c !== G.sel) c.mesh.position.y = c.base.y + Math.sin(now / 650 + k * 0.9) * 0.008; });
       spin.forEach(function (q) {     // a grey place is frozen; a place given back its colour dances for a moment
         var life = q.st ? 1 - q.st.grey : 1, fun = q.st && q.st.party > now ? 3 : 1, sp = life * fun;
         if (q.rz) q.o.rotation.z += q.rz * dt * sp;
@@ -1193,7 +1326,7 @@
         var f = Math.sin(now / 120 + u.ph) * 0.7; u.wl.rotation.z = f; u.wr.rotation.z = -f;
       });
       ripples.forEach(function (r) { var life = r.st ? 1 - r.st.grey : 1, q = (now / 2400 + r.ph) % 1; r.m.scale.setScalar(0.3 + q * r.r); r.m.material.opacity = 0.75 * (1 - q) * life; });
-      if (cloud && cloud.visible) { cloud.position.x = cloud.userData.x + (cloud.userData.dx || 0) + Math.sin(now / 2600) * (BOSS.on ? 0.6 : 0.35); }
+      if (cloud && cloud.visible) { cloud.position.x = cloud.userData.x + (cloud.userData.dx || 0) + Math.sin(now / 2600) * (BOSS.on ? 0.6 : 0.35) * (1 - 0.85 * HOLD); }
     }
     placeNames();
   }
@@ -1250,12 +1383,14 @@
     g.clearRect(0, 0, CW, CW);
     var x = 12, y = 10, w = CW - 24, h = CW - 30, r = 46;
     g.save(); g.shadowColor = "rgba(15,23,42,.24)"; g.shadowBlur = 16; g.shadowOffsetY = 7;
-    rr(g, x, y, w, h, r); g.fillStyle = st === "sel" ? col.mix(C.surface, C.accent, 0.1) : st === "ok" ? col.mix(C.surface, C.ok, 0.12) : C.surface; g.fill(); g.restore();
-    g.save(); rr(g, x, y, w, h, r); g.clip(); g.fillStyle = C.accent2; g.fillRect(x, y, w, 18); g.restore();
-    var bw = st === "sel" || st === "bad" ? 12 : st === "ok" ? 9 : 3;
-    var bc = st === "sel" ? C.accent : st === "bad" ? C.bad : st === "ok" ? C.ok : col.mix(C.surface, C.ink, 0.14);
+    // one meaning per look: selected = blue · right = warm gold-yellow · wrong = a soft grey dim (never red)
+    rr(g, x, y, w, h, r); g.fillStyle = st === "sel" ? col.mix(C.surface, C.accent, 0.1) : st === "ok" ? col.mix(C.surface, C.accent2, 0.18) : st === "bad" ? "#EDF0F4" : C.surface; g.fill(); g.restore();
+    g.save(); rr(g, x, y, w, h, r); g.clip(); g.fillStyle = st === "bad" ? "#CBD5E1" : C.accent2; g.fillRect(x, y, w, 18); g.restore();
+    var bw = st === "sel" || st === "ok" ? 12 : st === "bad" ? 7 : 3;
+    var bc = st === "sel" ? C.accent : st === "bad" ? "#A7B1C2" : st === "ok" ? C.accent2 : col.mix(C.surface, C.ink, 0.14);
     rr(g, x + bw / 2, y + bw / 2, w - bw, h - bw, r - bw / 2); g.lineWidth = bw; g.strokeStyle = bc; g.stroke();
-    if (c.item.free) { drawFree(g, c.item.free, CW / 2, 147, 236); if (c.tex) c.tex.needsUpdate = true; return; }
+    g.globalAlpha = st === "bad" ? 0.5 : 1;
+    if (c.item.free) { drawFree(g, c.item.free, CW / 2, 147, 236); g.globalAlpha = 1; if (c.tex) c.tex.needsUpdate = true; return; }
     var k = glyph(c.item.emoji);
     if (k) drawShape(g, k, CW / 2, 122, 128);
     else {
@@ -1266,6 +1401,7 @@
     g.fillStyle = col.ensure(C.ink, C.surface, 7);
     fit(g, c.item.label, w - 34, 50, 26);
     g.fillText(c.item.label, CW / 2, 228);
+    g.globalAlpha = 1;
     if (c.tex) c.tex.needsUpdate = true;
   }
   function makeCard(item, i) {
@@ -1306,26 +1442,50 @@
       }
     });
   }
-  /* fly a card (camera child) to a point in the world, then hand it to `parent` keeping its place */
+  /* fly a card (camera child) to a point in the world, then hand it to `parent` keeping its place.
+     Film grammar: a short wind-up (the card pulls back and crouches), a flight on an arc with a whoosh (stretched a little,
+     banking into the turn — its face always stays to the pupil), then a squash and a soft thud on landing and a settle with
+     one small bounce. Reduced motion: no flight — the card fades out and fades in at its place. */
   function fly(c, parent, local, size, then) {
     c.state = "flying";
-    var cam = camObj();
+    var cam = camObj(), m = c.mesh, mat = m.material;
     parent.updateMatrixWorld(true);
     var dest = parent.localToWorld(local.clone());
     cam.updateMatrixWorld(true);
-    var to = cam.worldToLocal(dest), from = c.mesh.position.clone(), s0 = c.mesh.scale.x;
-    // final scale in camera space: world size / (scale of the parent in the world)
-    tw(760, function (p) {
-      var e = easeIO(p);
-      c.mesh.position.lerpVectors(from, to, e);
-      c.mesh.position.y += Math.sin(Math.PI * e) * 0.32;
-      c.mesh.scale.setScalar(s0 + (size - s0) * e);
-      c.mesh.rotation.y = e * Math.PI * 2;
+    var to = cam.worldToLocal(dest), from = m.position.clone(), s0 = m.scale.x;   // `size`: the final scale in camera space
+    function attach() { m.rotation.set(0, 0, 0); m.scale.setScalar(size); parent.attach(m); c.state = "placed"; }
+    if (U.reduced()) {
+      var o0 = mat.opacity;
+      tw(140, function (p) { mat.opacity = o0 * (1 - p); }, function () {
+        m.position.copy(to); attach();
+        tw(180, function (p) { mat.opacity = o0 * p; }, function () { mat.opacity = o0; sfx("thud", 0.45); if (then) then(); });
+      });
+      return;
+    }
+    var back = new T.Vector3().subVectors(from, to).setY(0).normalize().multiplyScalar(0.05), a = from.clone().add(back);
+    a.y -= 0.03;
+    var dist = a.distanceTo(to), h = 0.2 + 0.16 * Math.min(2.5, dist), side = to.x > a.x ? -1 : 1, FLY = 620;
+    tw(170, function (p) {                                   // anticipation: pull back and crouch
+      var e = easeOut(p);
+      m.position.lerpVectors(from, a, e);
+      m.scale.set(s0 * (1 + 0.05 * e), s0 * (1 - 0.1 * e), s0);
     }, function () {
-      c.mesh.rotation.y = 0;
-      parent.attach(c.mesh);
-      c.state = "placed";
-      if (then) then();
+      sfx("whoosh", Math.max(0.6, Math.min(2, dist / 1.5)), FLY / 1000);
+      tw(FLY, function (p) {
+        var e = 0.5 * p + 0.25 * (1 - Math.cos(Math.PI * p)), st = Math.sin(Math.PI * p), cr = Math.max(0, 1 - p / 0.14);
+        var s = s0 + (size - s0) * e;
+        m.position.lerpVectors(a, to, e); m.position.y += h * 4 * e * (1 - e);   // a parabola: up, then falling into the landing
+        m.scale.set(s * (1 - 0.07 * st + 0.05 * cr), s * (1 + 0.1 * st - 0.1 * cr), s);
+        m.rotation.z = side * 0.2 * st;
+      }, function () {
+        attach(); sfx("thud", 0.5);
+        if (size < 0.1) { if (then) then(); return; }        // swallowed by a hero (the battle): nothing left to squash
+        var bx = m.scale.x, by = m.scale.y, ease = KIT && KIT.ease ? KIT.ease.settle : easeOut;
+        tw(300, function (p) {                               // squash on landing, then settle (6 % overshoot, one small bounce)
+          var q = ease(p);
+          m.scale.x = bx * (1.12 - 0.12 * q); m.scale.y = by * (0.86 + 0.14 * q);
+        }, function () { m.scale.x = bx; m.scale.y = by; if (then) then(); });
+      });
     });
   }
   function shake(obj) {
@@ -1406,27 +1566,38 @@
       if (t.hidden) showHero(t);
       burst(heroTop(t), HERO[t.id].color, 14, 1.1);
       if (play(animOf(t), "jump")) return;
-      var y0 = 0;
-      tw(900, function (p) {
-        t.jump.position.y = y0 + Math.sin(Math.PI * p) * 0.55;
-        t.jump.rotation.y = easeIO(p) * Math.PI * 2;
-      }, function () { t.jump.position.y = 0; t.jump.rotation.y = 0; });
+      hop(t, 0.55, 900);
     }, delay || 0);
   }
-  function showHero(t) {
-    t.hidden = false; t.shadow.visible = true;
-    tw(620, function (p) { t.jump.scale.setScalar(Math.max(0.001, easeBack(p))); }, function () { t.jump.scale.setScalar(1); play(animOf(t), "wave", 1600); });
+  /* a hop without the GLB clip: crouch (anticipation), stretch up, squash on landing, settle. x/y only — a flat hero
+     always faces the camera (it never turns side-on). */
+  function hop(t, hgt, ms) {
+    var j = t.jump;
+    tw(ms, function (p) {
+      var sx = 1, sy = 1, y = 0;
+      if (p < 0.2) { var a = Math.sin(Math.PI * p / 0.2); sy = 1 - 0.12 * a; sx = 1 + 0.08 * a; }                       // crouch
+      else if (p < 0.78) { var q = (p - 0.2) / 0.58; y = hgt * 4 * q * (1 - q); var s = Math.max(0, 1 - Math.abs(q - 0.25) / 0.35); sy = 1 + 0.12 * s; sx = 1 - 0.08 * s; }
+      else { var r = (p - 0.78) / 0.22, d = Math.sin(Math.PI * Math.min(1, r * 1.6)) * (1 - r * 0.4); sy = 1 - 0.15 * d; sx = 1 + 0.1 * d; }   // land, squash, settle
+      j.position.y = y; j.scale.set(sx, sy, 1);
+    }, function () { j.position.y = 0; j.scale.set(1, 1, 1); });
   }
-  function nod(t) {
-    tw(500, function (p) { t.jump.rotation.y = Math.sin(p * Math.PI * 4) * 0.35 * (1 - p); }, function () { t.jump.rotation.y = 0; });
+  function showHero(t) {      // a hero comes back with its name: it pops in (overshoot) with a sparkle, then waves
+    t.hidden = false; t.shadow.visible = true; sfx("sparkle");
+    tw(620, function (p) { t.jump.scale.setScalar(Math.max(0.001, easeBack(p))); }, function () { t.jump.scale.setScalar(1); play(animOf(t), "wave", 1200); });
+  }
+  function nod(t) {            // "not this one": a small shake, side to side (no turning)
+    var x0 = t.jump.position.x;
+    tw(420, function (p) { t.jump.position.x = x0 + Math.sin(p * Math.PI * 6) * 0.05 * (1 - p); }, function () { t.jump.position.x = x0; });
   }
   function cloudAway() {
     if (!cloud) return;
     var y0 = cloud.position.y;
+    setTimeout(function () { sfx("whoosh", 0.7, 0.9); }, 250);
     tw(1100, function (p) { var e = easeIO(p); cloud.position.y = y0 + e * 1.4; cloud.scale.setScalar(Math.max(0.001, 1 - e)); }, function () { cloud.visible = false; });
   }
   function cloudBack() {
     if (!cloud) return;
+    sfx("whoosh", 0.5, 0.8);
     cloud.visible = true; cloud.position.y = cloud.userData.y + 0.8; cloud.scale.setScalar(0.001);
     tw(900, function (p) { var e = easeOut(p); cloud.position.y = cloud.userData.y + 0.8 * (1 - e); cloud.scale.setScalar(Math.max(0.001, e)); });
   }
@@ -1532,6 +1703,7 @@
     for (var j = 0; j < 8; j++) { var a = j * Math.PI / 4; hub.add(slab("circle", 0.78, 0.78, HC[j % 7], 0.3, Math.cos(a) * 2.1, Math.sin(a) * 2.1, 0.17)); }
     hub.add(slab("circle", 0.7, 0.7, "#FACC15", 0.42, 0, 0, 0.06));
     spin.push({ o: hub, rz: 0.28, st: st });
+    w.userData.focus = hub;            // the key light and the camera's learn shot go to the wheel itself
     var bx = 3, bz = 1.6;
     w.add(slab("rect", 0.1, 1.1, "#475569", 0.1, bx, 0.55, bz, false));
     for (var b = 0; b < 5; b++) {
@@ -1646,7 +1818,7 @@
       st.mist.forEach(function (sp) {
         sp.visible = on; if (!on) return;
         var u = sp.userData;
-        sp.material.opacity = 0.55 * g; sp.scale.setScalar(u.s * (1 + (1 - g) * 1.5));
+        sp.material.opacity = 0.55 * g * (1 - 0.45 * KEY.f); sp.scale.setScalar(u.s * (1 + (1 - g) * 1.5));   // the key light thins the mist
         if (!calm) { sp.position.x = u.x + Math.sin(now / 3000 + u.ph) * 0.8; sp.position.y = u.y + (1 - g) * 2.2 + Math.sin(now / 2200 + u.ph) * 0.2; }
       });
     });
@@ -1670,7 +1842,7 @@
       waveGrey(st, g0, R); st.grey = g0 * (1 - p);
       wave.scale.setScalar(Math.max(0.01, R)); wave.material.opacity = 0.8 * (1 - p * p);
       if (lm && !boomed && R > lmD) {
-        boomed = true; st.party = performance.now() + 2800;
+        boomed = true; st.party = performance.now() + 2800; sfx("sparkle");
         var top = lm.clone().add(new T.Vector3(0, 3.2, 0));
         burst(top, st.color, 16, 1.6); burst(top, C.accent2, 10, 1.3); burst(top, "#FFFFFF", 8, 1.1);
       }
@@ -1847,7 +2019,7 @@
       guide.position.addScaledVector(v, (WALK.auto ? 5.4 : run ? 7.8 : 4.4 * Math.max(0.45, mag)) * dt);
       guide.position.x = Math.max(-13, Math.min(13, guide.position.x));
       guide.position.z = Math.max(-(total - 1) * STEP - 9, Math.min(STEP + 5, guide.position.z));
-      var a = Math.max(-0.55, Math.min(0.55, v.x * 0.55)), q = Math.min(1, dt * 8);
+      var a = Math.max(-0.32, Math.min(0.32, v.x * 0.32)), q = Math.min(1, dt * 8);   // a lean into the walk; a flat hero never turns side-on
       WALK.ang += (a - WALK.ang) * q; guide.rotation.y = WALK.ang;
       guide.rotation.z += (-v.x * (run ? 0.2 : 0.14) - guide.rotation.z) * q;
       // one hop per step; a footstep each time he lands
@@ -1875,11 +2047,13 @@
       burst(guide.position.clone().add(new T.Vector3(0, 0.9, 0)), C.accent2, 12, 0.9);
       tw(380, function (p) { guide.scale.setScalar(Math.max(0.001, 0.82 * (1 - easeIO(p)))); }, function () { guide.visible = false; guide.rotation.set(0, 0, 0); guide.position.y = 0; play(ga, "idle"); });
     }
+    function challenge() { hunt(k, function () { toArena(k, function () { begin(k); }); }); }
     moveCam(arenaPose(k), U.reduced() ? 200 : 1500, 0.6, function () {
       if (window.Story && L.learn) {
         kindPrompt("تعلّم", L.place || ST[k].name); say("");
-        window.Story.line(L.learn, { last: ST[k].hunt ? "هيا نبحث!" : "ابدأ التحدي", noSkip: true }).then(function () { hunt(k, function () { begin(k); }); });
-      } else hunt(k, function () { begin(k); });
+        keyOn(ST[k].lm, ST[k]); learnShot(k);       // the learn line is a shot: key light on the landmark the hero talks about, push-in
+        window.Story.line(L.learn, { last: ST[k].hunt ? "هيا نبحث!" : "ابدأ التحدي", noSkip: true }).then(function () { learnEnd(); challenge(); });
+      } else challenge();
     });
   }
 
@@ -2091,7 +2265,7 @@
         cloud.scale.setScalar(s0 + (BOSS.base - s0) * easeBack(p));
       }, function () { boomSfx(); camShake(650, 0.05); cloudLaugh(); });
     }
-    setTimeout(bossRound, U.reduced() ? 300 : 1900);
+    setTimeout(bossRound, U.reduced() ? 300 : 2150);   // after the shake: the rounds start under a still camera
   }
   function bossRound() {
     cards.forEach(function (c) { if (c.mesh.parent) c.mesh.parent.remove(c.mesh); c.tex.dispose(); });
@@ -2115,7 +2289,7 @@
       v.color = cols[i % cols.length][0]; v.cname = "شكل " + cols[i % cols.length][1];
       cards.push(makeCard({ free: v, label: "" }, i));
     });
-    size(); layoutCards();
+    size(); layoutCards(); sfx("pop");
     cards.forEach(function (c, j) {
       var y1 = c.base.y; c.mesh.position.y = y1 - 0.5; c.mesh.scale.setScalar(0.001); c.state = "enter";
       tw(420 + j * 80, function (p) { var e = easeBack(p); c.mesh.position.y = y1 - 0.5 * (1 - e); c.mesh.scale.setScalar(Math.max(0.001, c.s * e)); },
@@ -2206,7 +2380,7 @@
      back; water near the harbour. Muted with the site's sound button; the music goes down while a hero speaks. ---------- */
   var GS = (function () {
     var ctx = null, out = null, mus = null, amb = null, sfx = null, an = null, buf = null, timer = null;
-    var on = false, nextT = 0, e8 = 0, bpm = 104, fight = false, water = null, lastAmb = 0, birdAt = 0, MUSV = 0.3;
+    var on = false, nextT = 0, e8 = 0, bpm = 104, fight = false, water = null, lastAmb = 0, birdAt = 0, MUSV = 0.3, duck = 1;
     var CH = [[48, 52, 55], [43, 47, 50], [45, 48, 52], [41, 45, 48], [48, 52, 55], [43, 47, 50], [41, 45, 48], [43, 47, 50]];
     var MEL = [[0, 76, 1], [1, 79, 1], [2, 81, 0.5], [2.5, 79, 0.5], [3, 76, 1], [4, 74, 1], [5, 79, 1], [6, 71, 1.5], [7.5, 74, 0.5],
       [8, 72, 1], [9, 76, 1], [10, 81, 1], [11, 79, 1], [12, 81, 1.5], [13.5, 79, 0.5], [14, 77, 1], [15, 76, 1],
@@ -2302,10 +2476,17 @@
       var m = U.isMuted();
       if (m) { if (ctx.state === "running") ctx.suspend(); return; }
       if (ctx.state === "suspended" && !document.hidden) ctx.resume();
+      // voice on top: the music follows the kit's level (1 · 0.4 ≈ −8 dB under any voice · near-silence before a name);
+      // the story card on screen ducks it as well. Quick to duck, slow to come back.
+      var lv = KIT && KIT.musicLevel ? KIT.musicLevel() : (window.speechSynthesis && speechSynthesis.speaking ? 0.4 : 1);
+      if (document.querySelector(".sy-bar")) lv = Math.min(lv, 0.5);
+      if (lv !== duck) {
+        mus.gain.setTargetAtTime(MUSV * lv, ctx.currentTime, lv < duck ? 0.05 : 0.35);
+        amb.gain.setTargetAtTime(lv < 1 ? 0.36 : 0.5, ctx.currentTime, lv < duck ? 0.08 : 0.5);
+        duck = lv;
+      }
       if (now - lastAmb < 200) return;
       lastAmb = now;
-      var talk = !!document.querySelector(".sy-bar") || !!(window.speechSynthesis && speechSynthesis.speaking);
-      mus.gain.setTargetAtTime(MUSV * (talk ? 0.35 : 1), ctx.currentTime, 0.35);
       var c = camObj().position, wv = 0, bird = 0.12;
       ST.forEach(function (st) {   // a grey place is frozen and silent; its life comes back with its colour
         if (!st.b) return;
@@ -2332,7 +2513,7 @@
     function stop() { on = false; if (timer) clearInterval(timer); timer = null; if (ctx) try { ctx.close(); } catch (e) { /* ignore */ } ctx = null; water = null; }
     return { unlock: unlock, tick: tick, step: step, stop: stop, level: level,
       battle: function (b) { fight = !!b; bpm = b ? 128 : 104; },
-      state: function () { return ctx ? { state: ctx.state, bpm: bpm, fight: fight, water: water ? +water.gain.value.toFixed(2) : null, music: +mus.gain.value.toFixed(2) } : null; } };
+      state: function () { return ctx ? { state: ctx.state, bpm: bpm, fight: fight, water: water ? +water.gain.value.toFixed(2) : null, music: +mus.gain.value.toFixed(2), duck: duck } : null; } };
   })();
 
   /* ---------- HUD (same as the flat game) ---------- */
@@ -2418,7 +2599,8 @@
     if (cloud && !cloud.visible) { cloudAt(k); cloudBack(); }
     hud(); growth(); keys();
     size(); layout();
-    // cards come in from below
+    // cards come in from below (one soft pop: something appears); then they stay still while the pupil reads them
+    sfx("pop");
     cards.forEach(function (c, j) {
       var y1 = c.base.y; c.mesh.position.y = y1 - 0.5; c.mesh.scale.setScalar(0.001);
       c.state = "enter";
@@ -2460,10 +2642,11 @@
       if (finished) setTimeout(levelDone, 250);
     });
   }
-  function celebrateSmall(t) {
+  function celebrateSmall(t) {   // a right answer: a fast, snappy cheer (≤ 1.2 s), then the hero holds still again
     burst(heroTop(t), HERO[t.id].color, 7, 0.7);
-    if (play(animOf(t), "wave", 1600)) return;
-    tw(380, function (p) { t.jump.position.y = Math.sin(Math.PI * p) * 0.16; }, function () { t.jump.position.y = 0; });
+    var a = animOf(t);
+    if (a && a.act.cheer ? play(a, "cheer", 1000) : play(a, "wave", 1200)) return;
+    hop(t, 0.16, 520);
   }
 
   function tapCard(c) {
@@ -2577,6 +2760,8 @@
       setCam(kind === "hunt" ? huntPose(k) : { p: new T.Vector3(b.x - sd * 1.5, 5.2, b.z + 4.5), pitch: -17, yaw: -sd * 38 });
     },
     town: function () { return { ok: TOWN.ok, models: Object.keys(TOWN.m).length }; },
+    learn: function (k) { if (k == null) { learnEnd(); return; } setCam(arenaPose(k)); keyOn(ST[k].lm, ST[k]); learnShot(k); },   // test hook: a learn shot
+    key: function () { return { on: !!KEY.obj, f: +KEY.f.toFixed(2), c: KEY.c ? KEY.c.toArray().map(function (v) { return +v.toFixed(2); }) : null }; },
     sound: function () { return { mix: GS.level(), info: GS.state() }; },
     joy: function (x, y) { JOY.x = x; JOY.y = y; JOY.run = Math.hypot(x, y) > 0.9; },
     fx: function () { return { low: FX.low, ms: FX.ms || null, frames: FX.n, shadows: !!(SUN && SUN.castShadow), calls: sceneEl && sceneEl.renderer ? sceneEl.renderer.info.render.calls : null }; },

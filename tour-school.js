@@ -13,6 +13,11 @@
   var U = window.UI;
   if (!U || U.param("hq") === "1" || U.param("flat") === "1") return;
   var S = window.SCHOOL360 = { on: true, img: "img/school360.jpg", anchors: null };
+  // the film kit (film.js): easing and arcs; a plain fallback keeps the room working without it
+  var FX = window.FILM || {
+    ease: { outCubic: function (p) { return 1 - Math.pow(1 - p, 3); }, inOutCubic: function (p) { return p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2; }, settle: function (p) { return 1 - Math.pow(1 - p, 3); } },
+    arc: function (a, b, h, p) { return { x: a.x + (b.x - a.x) * p, y: a.y + (b.y - a.y) * p + h * 4 * p * (1 - p), z: a.z + (b.z - a.z) * p }; }
+  };
   function v3(a) { return a ? [a[0], a[2], -a[1]] : null; }      // Blender (x, y, z up) → page (x, y up, -z ahead)
   S.ready = fetch("img/school360.json", { cache: "no-cache" }).then(function (r) { return r.json(); }).then(function (a) {
     var o = {};
@@ -23,6 +28,9 @@
   var VS = "varying vec3 vDir;\nvoid main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }";
   var FS = [
     "uniform sampler2D map; uniform float g[6]; varying vec3 vDir;",
+    // key light: spot = (lon, lat, half-width, half-height) of the object being asked about; sAmt 0..1; sWarm 0..1 = found (gold)
+    // colour wave: wK = the slice whose colour comes back, wDir = where it starts, wR = how far it has travelled (radians)
+    "uniform vec4 spot; uniform float sAmt, sWarm, wK, wR; uniform vec3 wDir;",
     "void main() {",
     "  vec3 d = normalize(vDir);",
     // Blender's equirectangular camera looked along +Y (= ahead here, -z); right = +x; up = +y
@@ -38,10 +46,23 @@
     "  int ka = int(mod(k0, 6.0)), kb = int(mod(k0 + 1.0, 6.0));",
     "  float ga = 0.0, gb = 0.0;",
     "  for (int i = 0; i < 6; i++) { if (i == ka) ga = g[i]; if (i == kb) gb = g[i]; }",
+    "  if (wK >= 0.0) {",
+    "    float front = smoothstep(wR - 0.4, wR, acos(clamp(dot(d, wDir), -1.0, 1.0)));",
+    "    if (float(ka) == wK) ga *= front; if (float(kb) == wK) gb *= front;",
+    "  }",
     "  float gr = mix(ga, gb, smoothstep(0.4, 0.6, t));",
     "  float l = dot(c, vec3(0.299, 0.587, 0.114));",
     "  c = mix(c, vec3(l) * vec3(0.95, 0.97, 1.03) * 0.92 + 0.05, gr * 0.9);",
-    "  gl_FragColor = vec4(c, 1.0);",
+    "  if (sAmt > 0.001) {",
+    "    float dl = mod(lon - spot.x + 3.1415927, 6.2831853) - 3.1415927;",
+    "    vec2 q = vec2(dl / spot.z, (lat - spot.y) / spot.w);",
+    "    float e = dot(q, q), inS = 1.0 - smoothstep(0.55, 1.0, e), rim = exp(-pow((e - 0.95) * 5.0, 2.0));",
+    "    vec3 lifted = c * 1.16 + 0.07;",
+    "    lifted = mix(lifted, lifted * vec3(1.0, 0.94, 0.74) + vec3(0.07, 0.05, 0.0), sWarm);",
+    "    c = mix(c * (1.0 - 0.13 * sAmt), lifted, sAmt * inS);",          // the room drops at most 13 %; the target is lifted
+    "    c += sAmt * rim * 0.12 * mix(vec3(1.0), vec3(1.0, 0.8, 0.25), sWarm);",
+    "  }",
+    "  gl_FragColor = vec4(min(c, vec3(1.0)), 1.0);",
     "}"].join("\n");
 
   S.build = function (sc, T, total) {
@@ -55,7 +76,9 @@
     tex.colorSpace = T.NoColorSpace || "";            // the picture is already in screen colours: draw it as it is
     tex.minFilter = T.LinearMipmapLinearFilter; tex.magFilter = T.LinearFilter; tex.generateMipmaps = true; tex.anisotropy = 4;
     var g = [0, 0, 0, 0, 0, 0];
-    var mat = new T.ShaderMaterial({ uniforms: { map: { value: tex }, g: { value: g } }, vertexShader: VS, fragmentShader: FS,
+    var UN = { map: { value: tex }, g: { value: g }, spot: { value: new T.Vector4(0, 0, 0.3, 0.2) }, sAmt: { value: 0 }, sWarm: { value: 0 },
+      wK: { value: -1 }, wR: { value: 0 }, wDir: { value: new T.Vector3(0, 0, -1) } };
+    var mat = new T.ShaderMaterial({ uniforms: UN, vertexShader: VS, fragmentShader: FS,
       side: T.BackSide, depthWrite: false, depthTest: false });
     var dome = new T.Mesh(new T.SphereGeometry(40, 96, 48), mat);
     dome.position.set(0, EYE, 0); dome.renderOrder = -100; dome.frustumCulled = false;
@@ -83,6 +106,34 @@
     };
     S.api = api;
 
+    /* ---- light (DIRECTION.md §2): a soft key light on the real thing a station asks about; the rest of the room drops
+       at most 13 %. It marks what is ASKED, never which answer is right. When the right card lands, the light warms to
+       gold (found) and the colour comes back as a wave from that spot. ---- */
+    var SPOT = [[["board_c"], 21, 10], [["cork"], 10, 9], [["door", "sqwin"], 14, 14], [["rot"], 10, 9], [["sort"], 11, 9], [["badges"], 11, 9]];
+    function dirOf(k) {
+      var A = S.anchors || {}, v = new T.Vector3(), n = 0;
+      (SPOT[k] ? SPOT[k][0] : []).forEach(function (nm) { if (A[nm]) { v.add(new T.Vector3(A[nm][0], A[nm][1] - EYE, A[nm][2]).normalize()); n++; } });
+      return n ? v.normalize() : null;
+    }
+    var lightTo = { amt: 0, warm: 0 }, spotK = -1, wave = null, holds = {};
+    api.spot = function (k) {
+      var d = k >= 0 ? dirOf(k) : null;
+      if (!d) { lightTo.amt = 0; return; }
+      if (k !== spotK) { UN.sAmt.value = 0; spotK = k; }
+      UN.spot.value.set(Math.atan2(d.x, -d.z), Math.asin(Math.max(-1, Math.min(1, d.y))), SPOT[k][1] * Math.PI / 180, SPOT[k][2] * Math.PI / 180);
+      UN.sWarm.value = 0; lightTo.warm = 0; lightTo.amt = 1;
+    };
+    api.warm = function () { lightTo.warm = 1; };
+    // the slice of a station stays grey while its right card is still flying; then the colour comes back as a wave
+    api.hold = function (k, on) { if (on) holds[k] = 1; else delete holds[k]; };
+    api.held = function (k) { return !!holds[k]; };
+    api.wave = function (k) {
+      var d = dirOf(k); if (!d) { var a = -k * Math.PI / 3; d = new T.Vector3(Math.sin(a), 0, -Math.cos(a)); }
+      UN.wDir.value.copy(d); UN.wK.value = k; UN.wR.value = 0; wave = { t0: performance.now() };
+      delete holds[k];
+    };
+    api.light = function () { return { amt: +UN.sAmt.value.toFixed(2), warm: +UN.sWarm.value.toFixed(2), wave: UN.wK.value, r: +UN.wR.value.toFixed(2) }; };
+
     /* ---- the station badges float higher, so the real things of the room (board, cork board, door…) stay in sight ---- */
     var lift = setInterval(function () {
       var fs = document.querySelectorAll("[station-badge]");
@@ -104,9 +155,9 @@
       var s = new T.Sprite(m); s.scale.set(size, size, 1); s.renderOrder = 7; return s;
     }
     function canvas(draw) { var c = document.createElement("canvas"); c.width = c.height = 128; draw(c.getContext("2d")); return c; }
-    function ringCv(fill) {
+    function ringCv(fill) {            // white = tap here; gold = found (gold always means right)
       return canvas(function (g) {
-        g.lineWidth = 12; g.strokeStyle = "#FFC21A"; g.shadowColor = "rgba(255,194,26,.9)"; g.shadowBlur = 16;
+        g.lineWidth = 12; g.strokeStyle = fill ? "#FFC21A" : "#FFFFFF"; g.shadowColor = fill ? "rgba(255,194,26,.9)" : "rgba(37,99,235,.75)"; g.shadowBlur = 16;
         g.beginPath(); g.arc(64, 64, 44, 0, 7); g.stroke();
         if (fill) { g.fillStyle = "rgba(255,194,26,.85)"; g.beginPath(); g.arc(64, 64, 22, 0, 7); g.fill(); }
       });
@@ -148,7 +199,7 @@
       var s = sprite(ringCv(false), size); s.position.copy(toEye(p, 0.06)); s.userData.size = size;
       sc.object3D.add(s); temp.push(s); return s;
     }
-    function lit(s) { s.material.map = new T.CanvasTexture(ringCv(true)); if ("colorSpace" in s.material.map) s.material.map.colorSpace = T.SRGBColorSpace; s.userData.on = true; }
+    function lit(s) { s.material.map = new T.CanvasTexture(ringCv(true)); if ("colorSpace" in s.material.map) s.material.map.colorSpace = T.SRGBColorSpace; s.material.opacity = 1; s.userData.on = true; }
     function pop(p, txt, bg, fg, head, ms) {
       var b = sprite(bubbleCv(txt, bg, fg, head), 0.3); b.position.copy(toEye(p, 0.12)); b.position.y += 0.24;
       sc.object3D.add(b); temp.push(b); b.scale.set(0.001, 0.001, 1);
@@ -174,7 +225,7 @@
           if (order.length > 1) chalk(pts[order[order.length - 2]], pts[i], lines);
           if (order.length === 3) {
             while (lines.length) keep.push(lines.shift());       // the drawn triangle stays on the board
-            setTimeout(function () { chalk(pts[order[2]], pts[order[0]], keep); ctx.sound.whoosh(); }, 340);
+            setTimeout(function () { chalk(pts[order[2]], pts[order[0]], keep); if (U.sfx && U.sfx.sparkle) U.sfx.sparkle(); }, 340);
             done(k, ctx, "وصلتَ النقاط! ما اسم الشكل الذي رسمته؟ اضغط على البطاقة الصحيحة.");
           }
         } };
@@ -192,18 +243,23 @@
           var from = vec(A["pin" + i]).add(new T.Vector3(0.05, 0, 0)), to = mid.clone().addScaledVector(side, (i - last / 2) * 0.62);
           var sp = sprite(shapeCv(kind, false), 0.001); sp.position.copy(from); sc.object3D.add(sp); temp.push(sp);
           sp.userData = { kind: kind, home: from, at: to, size: 0 };
-          anim.push({ t0: performance.now() + 150 + i * 130, dur: 700, f: function (u) {
-            sp.position.lerpVectors(from, to, u); sp.position.y += Math.sin(Math.PI * u) * 0.5;
-            var q = 0.12 + 0.4 * u; sp.scale.set(q, q, 1); if (u >= 1) sp.userData.size = 0.52;
+          // a jump on an arc: leaves fast (ease-out), grows, and settles with a small overshoot
+          anim.push({ t0: performance.now() + 150 + i * 130, dur: 760, raw: true, f: function (u) {
+            var p = FX.ease.outCubic(u), a = FX.arc(from, to, 0.5, p);
+            sp.position.set(a.x, a.y, a.z);
+            var q = 0.12 + 0.4 * FX.ease.settle(u); sp.scale.set(q, q, 1); if (u >= 1) { sp.userData.size = 0.52; sp.scale.set(0.52, 0.52, 1); }
           } });
           return sp;
         });
-        setTimeout(function () { ctx.sound.whoosh(); }, 200);
+        setTimeout(function () { ctx.sound.whoosh(1.3, 0.55); }, 200);
         live = { hits: pins, onHit: function (sp) {
           if (sp.userData.on || !sp.userData.size) return;
           if (sp.userData.kind === "triangle") {
-            ctx.sound.thud(); pop(sp.userData.at, "✗", "#E2E8F0", "#B91C1C", ctx.head, 1300);
+            // wrong = a soft wood knock, a soft grey dim and a small shake (no red)
+            if (U.sfx) U.sfx.wrong(); pop(sp.userData.at, "✗", "#E2E8F0", "#64748B", ctx.head, 1300);
             var t0 = performance.now(), base = sp.userData.at.clone();
+            sp.material.color.setRGB(0.78, 0.8, 0.84);
+            setTimeout(function () { sp.material.color.setRGB(1, 1, 1); }, 900);
             anim.push({ t0: t0, dur: 420, f: function (u) { sp.position.copy(base).addScaledVector(side, Math.sin(u * Math.PI * 6) * 0.06 * (1 - u)); } });
             ctx.tip.textContent = "هذا مثلث، وليس مربعًا. عُدَّ المربعات فقط.";
             return;
@@ -212,11 +268,16 @@
           pop(sp.userData.at, ["١", "٢", "٣", "٤", "٥"][n - 1] || String(n), "#FFC21A", "#1B2A5E", ctx.head, 0);
           if (n < need) { ctx.tip.textContent = "أحسنت، تابع العدّ."; return; }
           solved[k] = 1; live = null;
-          setTimeout(function () {             // back to the board
-            ctx.sound.whoosh();
+          setTimeout(function () {             // back to the board on arcs; a soft thud when the last one lands
+            ctx.sound.whoosh(1, 0.5);
             pins.forEach(function (q, i) {
               var a0 = q.position.clone();
-              anim.push({ t0: performance.now() + i * 90, dur: 600, f: function (u) { q.position.lerpVectors(a0, q.userData.home, u); var z = 0.52 * (1 - u) + 0.05; q.scale.set(z, z, 1); } });
+              q.userData.size = 0;
+              anim.push({ t0: performance.now() + i * 90, dur: 620, raw: true, f: function (u) {
+                var p = FX.ease.inOutCubic(u), a = FX.arc(a0, q.userData.home, 0.3, p);
+                q.position.set(a.x, a.y, a.z); var z = 0.52 * (1 - p) + 0.05; q.scale.set(z, z, 1);
+                if (u >= 1 && i === pins.length - 1) ctx.sound.thud(0.4);
+              } });
             });
             temp.forEach(function (o) { if (pins.indexOf(o) < 0 && o.parent) o.parent.remove(o); });
           }, 1100);
@@ -236,9 +297,23 @@
       var h = RAY.intersectObjects(live.hits, false);
       if (h.length) live.onHit(h[0].object);
     });
+    var lastL = 0;
     (function loop(now) {
-      anim = anim.filter(function (a) { var u = Math.min(1, (now - a.t0) / a.dur); a.f(u * u * (3 - 2 * u)); return u < 1; });
-      temp.forEach(function (s) { if (s.userData.size && !s.userData.on) { var q = s.userData.size * (1 + (s.userData.kind ? 0.05 : 0.12) * Math.sin(now / 180)); s.scale.set(q, q, 1); } });
+      var dt = lastL ? Math.min(0.05, (now - lastL) / 1000) : 0; lastL = now;
+      anim = anim.filter(function (a) { var u = Math.max(0, Math.min(1, (now - a.t0) / a.dur)); if (now >= a.t0) a.f(a.raw ? u : u * u * (3 - 2 * u)); return u < 1; });
+      // the things to tap stay still while the pupil works; only the light of the white rings breathes
+      temp.forEach(function (s) {
+        if (!s.userData.size || s.userData.on) return;
+        s.scale.set(s.userData.size, s.userData.size, 1);
+        if (!s.userData.kind) s.material.opacity = U.reduced() ? 1 : 0.78 + 0.22 * Math.sin(now / 260);
+      });
+      UN.sAmt.value += (lightTo.amt - UN.sAmt.value) * Math.min(1, dt * 6);
+      UN.sWarm.value += (lightTo.warm - UN.sWarm.value) * Math.min(1, dt * 5);
+      if (wave) {
+        var wu = (now - wave.t0) / 1000;
+        UN.wR.value = 2.3 * (1 - Math.pow(1 - Math.min(1, wu / 1.1), 3));
+        if (wu > 2.8) { wave = null; UN.wK.value = -1; }
+      }
       requestAnimationFrame(loop);
     })(performance.now());
     S.test = { live: function () { return live; }, hit: function (i) { if (live && live.hits[i]) live.onHit(live.hits[i]); }, keep: keep };

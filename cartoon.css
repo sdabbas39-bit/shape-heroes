@@ -80,3 +80,13 @@ body.g3-ts .hero .kicker, body.tg-ts .kicker { border: 2px solid var(--ink); box
 @media (min-width: 720px) {
   .sheet { border-bottom: var(--cw) solid var(--ink); box-shadow: var(--drop), 0 -8px 30px rgba(27, 36, 48, .16); }
 }
+
+/* «فلم ستوديو» (DIRECTION.md §2): wrong is a soft grey dim with a small shake, never a red flash.
+   Only the quiz colours change here; the palette in project.json (used by the book) stays as it is. */
+.opt.wrong { border-color: #94A3B8; background: #F1F5F9; box-shadow: 0 3px 0 #94A3B8; }
+.opt.wrong .letter { background: #64748B; color: #fff; }
+.opt.wrong .mark svg { stroke: #475569; }
+.sheet.is-wrong { border-top-color: #94A3B8; }
+.sheet.is-wrong .sheet-head .badge { background: #F1F5F9; }
+.sheet.is-wrong .sheet-head .badge svg { stroke: #475569; }
+.sheet.is-wrong .sheet-head .t-ok { color: #334155; }
