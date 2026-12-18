@@ -182,7 +182,7 @@
       $("r-of").textContent = "من " + U.ar(total);
       $("r-ring").setAttribute("aria-label", right + " إجابات صحيحة من " + total);
       $("r-emoji").textContent = right === total ? "🏆" : (ID.emoji || "⭐");
-      var m = set.messages, frac = right / total; var PASS = {"goal": 5}, pass = right >= (PASS[set.id] || Math.ceil(total * 0.6));
+      var m = set.messages, frac = right / total; var PASS = {"goal": 5, "path1": 4, "path2": 4, "path3": 4}, pass = right >= (PASS[set.id] || Math.ceil(total * 0.6));
       $("r-name").textContent = frac === 1 ? "ممتاز!" : pass ? "أحسنت!" : "محاولة جميلة!";
       $("r-say").textContent = frac === 1 ? (m.high || "أجبت عن كل الأسئلة إجابة صحيحة.")
         : pass ? (m.mid || "أجبت عن أكثر الأسئلة إجابة صحيحة. راجع ما أخطأت فيه.")
